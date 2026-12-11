@@ -4,7 +4,7 @@ Inlay is a spatial canvas for building a creative project out of generated piece
 
 This repo is a working prototype: a React client and a TypeScript api that share one typed contract, with mocked data and simulated image generation.
 
-- **Live demo:** _coming soon_
+- **Live demo:** https://inlayatietjen.vercel.app/
 - **Design spec:** [specs/inlay-spec.md](specs/inlay-spec.md) (converted from the design handoff)
 - **Technical spec:** [specs/tech-spec.md](specs/tech-spec.md)
 
@@ -176,8 +176,10 @@ npm run test:coverage
 
 The OpenAPI spec is generated from the shared Zod schemas, so the docs always match the code.
 
-- Interactive docs (Scalar): http://localhost:3000/api/docs
-- OpenAPI spec (JSON): http://localhost:3000/api/openapi.json
+| | Live | Local |
+|---|---|---|
+| Interactive docs (Scalar) | https://inlayatietjen.vercel.app/api/docs | http://localhost:3000/api/docs |
+| OpenAPI spec (JSON) | https://inlayatietjen.vercel.app/api/openapi.json | http://localhost:3000/api/openapi.json |
 
 ## Mock Backend Behavior
 
