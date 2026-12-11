@@ -2,7 +2,7 @@ import { endpoints } from "@inlay/shared";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { server, healthUrl } from "../../test/server";
-import { ApiError, buildUrl, call } from "../apiClient";
+import { ApiError, buildUrl, call, fillPath } from "../apiClient";
 
 describe("buildUrl", () => {
   it("joins base and path", () => {
@@ -17,6 +17,26 @@ describe("buildUrl", () => {
 
   it("supports an empty base for same-origin calls", () => {
     expect(buildUrl("", "/api/health")).toBe("/api/health");
+  });
+});
+
+describe("fillPath", () => {
+  it("fills each param", () => {
+    expect(fillPath("/api/inlays/:id/tiles/:tileId", { id: "descent", tileId: "t-1" })).toBe(
+      "/api/inlays/descent/tiles/t-1",
+    );
+  });
+
+  it("encodes values", () => {
+    expect(fillPath("/api/inlays/:id", { id: "a/b" })).toBe("/api/inlays/a%2Fb");
+  });
+
+  it("leaves paths without params unchanged", () => {
+    expect(fillPath("/api/health")).toBe("/api/health");
+  });
+
+  it("throws when a param is missing", () => {
+    expect(() => fillPath("/api/inlays/:id")).toThrow('Missing path param "id"');
   });
 });
 

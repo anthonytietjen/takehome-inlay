@@ -64,6 +64,10 @@ Endpoints so far:
 - React + Vite (no meta-framework).
 - **Server state:** TanStack Query.
 - **UI state** (camera, selection, open menus): local React hooks. Zustand is the next step if it grows.
+- The page loads the seeded `descent` inlay with `useInlay()` (TanStack Query, no automatic retries so errors show at once with a Retry button) and shows its loading, error, empty or loaded state.
+- `Canvas` draws clusters and tiles at their saved positions (absolute positioning in canvas pixels). A cluster's frame is the bounding box of its tiles plus padding (`utils/layout.ts`). Static for now; pan and zoom come later.
+- `TileCard` renders each tile by `kind`, with its status pill (Needs you uses the signal color).
+- The api client fills Express-style path params (`fillPath`) from the shared endpoint contract.
 
 ## Testing
 
