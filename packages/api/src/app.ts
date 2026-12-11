@@ -4,7 +4,12 @@ import { Scalar } from "@scalar/hono-api-reference";
 import { cors } from "hono/cors";
 import { requestId } from "hono/request-id";
 import { config } from "./config";
-import { failOnFirstAttempt, seedInlays } from "./data/seed";
+import {
+  defaultGeneratedImage,
+  failOnFirstAttempt,
+  generatedImages,
+  seedInlays,
+} from "./data/seed";
 import { logger } from "./logger";
 import { mockLatency } from "./middleware/mockLatency";
 import { rateLimit } from "./middleware/rateLimit";
@@ -90,6 +95,7 @@ export function createApp({
       durationMs: config.generationMs,
       failureRate: config.failureRate,
       failOnFirstAttempt,
+      imageFor: (tileId) => generatedImages[tileId] ?? defaultGeneratedImage,
       ...generation,
     }),
   );

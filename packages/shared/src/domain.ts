@@ -106,6 +106,8 @@ export const GenerationJobSchema = z.object({
   progress: z.number().min(0).max(100),
   /** Plain-language cause when status is "failed". */
   error: z.string().optional(),
+  /** The delivered image when status is "done". */
+  imageUrl: z.string().optional(),
 });
 export type GenerationJob = z.infer<typeof GenerationJobSchema>;
 

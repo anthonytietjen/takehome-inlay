@@ -1,11 +1,21 @@
 import type { InlayDetail } from "@inlay/shared";
 
+/** The image a finished generation delivers for each tile (mock results from the design). */
+export const generatedImages: Readonly<Record<string, string>> = {
+  "shaft-mouth-dusk": "/images/shaft-mouth-dusk.png",
+  "helmet-lamp-cu": "/images/helmet-lamp-cu.png",
+  "chamber-plate-02": "/images/chamber-figure.png",
+};
+
+/** Used when a tile has no mock result of its own. */
+export const defaultGeneratedImage = "/images/chamber-empty.png";
+
 /** Tiles whose first generation fails ("Generation timed out"); a retry succeeds. */
 export const failOnFirstAttempt: ReadonlySet<string> = new Set(["chamber-plate-02"]);
 
 /**
  * The "Descent" scene from the design handoff (specs/inlay-spec.md, 03. Reference canvas).
- * Image URLs are null until real images are added with the canvas.
+ * Images are the design handoff's mock "generated" images, served by the client from /images.
  */
 export const seedInlays: InlayDetail[] = [
   {
@@ -51,7 +61,7 @@ export const seedInlays: InlayDetail[] = [
           chips: ["35mm Film", "Volumetric Mist", "Low Key", "Sodium", "Wide"],
           aspectRatio: "16:9",
           variationKey: 4471,
-          imageUrl: null,
+          imageUrl: "/images/shaft-mouth-dusk.png",
         },
       },
       {
@@ -66,7 +76,12 @@ export const seedInlays: InlayDetail[] = [
         h: 288,
         content: {
           label: "Style reference",
-          pins: [{ imageUrl: null }, { imageUrl: null }, { imageUrl: null }, { imageUrl: null }],
+          pins: [
+            { imageUrl: "/images/mood-wet-stone.png" },
+            { imageUrl: "/images/mood-corrugated-shadow.png" },
+            { imageUrl: "/images/mood-sodium-glow.png" },
+            { imageUrl: "/images/mood-crystals.png" },
+          ],
           totalPins: 19,
         },
       },
@@ -85,7 +100,7 @@ export const seedInlays: InlayDetail[] = [
           chips: ["35mm Film", "Low Key"],
           aspectRatio: "4:5",
           variationKey: 1188,
-          imageUrl: null,
+          imageUrl: "/images/helmet-lamp-cu.png",
         },
       },
       {

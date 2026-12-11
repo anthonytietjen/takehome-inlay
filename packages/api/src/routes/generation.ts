@@ -21,6 +21,8 @@ export type GenerationOptions = {
   failureRate: number;
   /** Tiles whose first attempt fails; a retry (retryOf) succeeds. */
   failOnFirstAttempt: ReadonlySet<string>;
+  /** The image a finished job delivers, by tile id. */
+  imageFor: (tileId: string) => string;
   now?: () => number;
   random?: () => number;
 };
@@ -71,15 +73,20 @@ export function generationRoutes(
     durationMs,
     failureRate,
     failOnFirstAttempt,
+    imageFor,
     now = Date.now,
     random = Math.random,
   }: GenerationOptions,
 ) {
-  const toJob = (id: string, ref: JobRef): GenerationJob => ({
-    id,
-    tileId: ref.tileId,
-    ...jobStatusAt(ref.outcome, now() - ref.startedAt, durationMs),
-  });
+  const toJob = (id: string, ref: JobRef): GenerationJob => {
+    const status = jobStatusAt(ref.outcome, now() - ref.startedAt, durationMs);
+    return {
+      id,
+      tileId: ref.tileId,
+      ...status,
+      ...(status.status === "done" && { imageUrl: imageFor(ref.tileId) }),
+    };
+  };
 
   return new OpenAPIHono<AppEnv>()
     .openapi(generateRoute, async (c) => {

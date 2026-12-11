@@ -56,11 +56,12 @@ Endpoints so far:
 - CORS via Hono's `cors()` middleware. Allowed origins come from `CORS_ORIGINS` (comma-separated), defaulting to the local client (`http://localhost:5173`).
 - `createApp()` in `app.ts` builds the app without starting a server. `server.ts` runs it on Node locally; a Vercel entry will reuse it, so either Vercel layout stays possible.
 - In-memory data behind a repository interface (`repos/`), so a real database can replace it later. `createApp()` takes the repository as a dependency, so tests can pass in their own data. Reads return copies, so callers can't change stored data.
-- Seed data (`data/seed.ts`) is the design's "Descent: concept board" scene: one cluster with all four tile kinds, plus the floating failure demo tile. Image URLs are null until real images are added with the canvas.
+- Seed data (`data/seed.ts`) is the design's "Descent: concept board" scene: one cluster with all four tile kinds, plus the floating failure demo tile. Images are the design handoff's mock "generated" images, copied to `packages/client/public/images/` and served with the client. The Chamber tile starts empty.
 - Mock latency (`middleware/mockLatency.ts`) applies to data routes only, so the health check and docs stay fast. `MOCK_LATENCY_MS` takes a range (`200-800`, the default), a fixed delay or `0`. `createApp()` options override latency and the rate limit, so tests can turn them on with small values.
 - **Generation jobs are stateless.** Vercel functions can't run timers after they respond, and polls may reach different instances. So a job's id encodes its tile, start time and planned outcome (`job-<tileId>-<startedAt base 36>-<ok|fail>`), and its status is worked out from the time since it started: queued for the first 20% of `MOCK_GENERATION_MS`, then refining with progress to 100, then done. A failing job stops at 60% with "Generation timed out". The outcome is decided when the job starts (seeded failure tile or `MOCK_FAILURE_RATE`).
 - Only image tiles can be generated (`400 NOT_AN_IMAGE_TILE` otherwise). A retry passes the failed job's id as `retryOf`; it must be a failed job for the same tile (`400 INVALID_RETRY`).
-- Not built yet: generated images (a done job doesn't change the tile) and blocking a second job while one is running. Both need shared state, so they come with a real store.
+- A done job returns `imageUrl`, the tile's mock result (`generatedImages` in the seed, e.g. the Chamber tile gets `chamber-figure.png`).
+- Not built yet: saving the result to the tile (it shows until reload) and blocking a second job while one is running. Both need shared state, so they come with a real store.
 - Mock behavior (latency, random failure rate) is configurable. Random failures are off by default.
 - Seeded failure demo: the tile "Chamber: plate 02 (fails once, retry works)" (named after the design's Generation Lifecycle example, with the hint added so reviewers know the failure is intentional) fails its first generation with "Generation timed out" and succeeds on retry (a request with `retryOf`), with no stored state, so it works the same on any Vercel instance. Tests use it for the failure path instead of randomness.
 
@@ -72,6 +73,8 @@ Endpoints so far:
 - The page loads the seeded `descent` inlay with `useInlay()` (TanStack Query, no automatic retries so errors show at once with a Retry button) and shows its loading, error, empty or loaded state.
 - `Canvas` draws clusters and tiles at their saved positions (absolute positioning in canvas pixels). A cluster's frame is the bounding box of its tiles plus padding (`utils/layout.ts`). Static for now; pan and zoom come later.
 - `TileCard` renders each tile by `kind`, with its status pill (Needs you uses the signal color).
+- **Image tiles** (`ImageTile`) follow the promo reel: full-bleed image, kind label top left, title and status pill over a bottom gradient. "Make it" starts generation.
+- **Generation in the client** (`useGeneration`): a mutation starts the job, then a query polls `GET /api/jobs/:id` at 500ms intervals until it is done or failed. The tile follows the design's lifecycle (spec section 09): `QUEUED` with a frosted skeleton and a sweeping beam; `REFINING 65%` with a bottom progress bar and the image's blur easing as progress climbs; `RESTING` with a single white rim flash when the image locks. A failed job, or a request that can't start (e.g. a 429), shows `NEEDS YOU` in amber with the plain-language cause, Retry, and "Prompt & variation key kept". Retry after a failed job sends it as `retryOf`.
 - The api client fills Express-style path params (`fillPath`) from the shared endpoint contract.
 
 ## Testing
