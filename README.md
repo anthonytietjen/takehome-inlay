@@ -160,7 +160,7 @@ npm run test:e2e
 E2E_BASE_URL=https://inlayatietjen.vercel.app npm run test:e2e
 ```
 
-Vercel preview URLs may be protected by Vercel Authentication. To test one, set `VERCEL_AUTOMATION_BYPASS_SECRET` to the project's Protection Bypass for Automation secret.
+Vercel preview URLs are protected by Vercel Authentication. To test one, copy [`packages/e2e/.env.example`](packages/e2e/.env.example) to `packages/e2e/.env` (git-ignored) and set `VERCEL_AUTOMATION_BYPASS_SECRET` to the project's Protection Bypass for Automation secret.
 
 ## Git Hooks
 

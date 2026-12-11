@@ -1,4 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
+import { existsSync } from "node:fs";
+
+// Local secrets (e.g. VERCEL_AUTOMATION_BYPASS_SECRET) live in packages/e2e/.env, which git ignores.
+if (existsSync(".env")) process.loadEnvFile(".env");
 
 const isCI = !!process.env.CI;
 
