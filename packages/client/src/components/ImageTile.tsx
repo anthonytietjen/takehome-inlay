@@ -1,5 +1,6 @@
 import type { Tile } from "@inlay/shared";
 import type { CSSProperties } from "react";
+import { useControlsFrozen } from "../hooks/useCanvasTier";
 import { useClusterGrade } from "../hooks/useClusterGrade";
 import { useGeneration } from "../hooks/useGeneration";
 import { gradeFilter, gradeOverlays } from "../utils/grade";
@@ -23,6 +24,7 @@ const VISIBLE_CHIPS = 2;
 export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSProperties }) {
   const { job, error, isStarting, generate } = useGeneration(tile.id);
   const { settings: grade } = useClusterGrade(tile.clusterId);
+  const frozen = useControlsFrozen();
 
   const failure = error?.message ?? (job?.status === "failed" ? job.error : undefined);
   const running =
@@ -58,6 +60,8 @@ export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSPro
       className={classes.filter(Boolean).join(" ")}
       aria-label={tile.title}
       aria-roledescription="Image tile"
+      data-tile-id={tile.id}
+      tabIndex={0}
       style={style}
       // Replays the lock flash for each finished job.
       key={job?.status === "done" ? job.id : undefined}
@@ -115,7 +119,7 @@ export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSPro
         )}
 
         {failure && (
-          <div className="plate-failure">
+          <div className="plate-failure" inert={frozen}>
             <p className="caption">{failure}</p>
             <button type="button" className="chip-button chip-button-primary" onClick={generate}>
               Retry
@@ -125,7 +129,7 @@ export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSPro
       </div>
 
       {large ? (
-        <div className="image-controls">
+        <div className="image-controls" inert={frozen}>
           <p className="prompt caption">{prompt}</p>
           <div className="chips">
             {chips.slice(0, VISIBLE_CHIPS).map((chip) => (
@@ -152,7 +156,7 @@ export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSPro
           </div>
         </div>
       ) : (
-        <footer className="tile-foot image-foot">
+        <footer className="tile-foot image-foot" inert={frozen}>
           <span className="mono-label muted">
             {failure
               ? "Prompt & variation key kept"

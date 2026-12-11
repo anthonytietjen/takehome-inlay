@@ -20,6 +20,7 @@ The design handoff describes a full product. With a 1 to 3 hour budget, this fir
 - A live Deck tile: its dial, sliders and grade re-grade the cluster's images as you move them
 - Simulated image generation: queued, refining with progress, done, or failed with retry
 - Loading (skeleton board), first-run empty, not-found and error states, plus the sync and refining status in the chrome
+- Keyboard support: Tab through tiles in reading order, arrow keys between tiles or to pan, Enter and Esc in and out of a tile, and `?` for the shortcuts list
 - Responsive from phones to wide monitors, with reduced motion respected
 
 **Try the states**

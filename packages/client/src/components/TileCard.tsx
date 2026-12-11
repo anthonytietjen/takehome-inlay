@@ -17,6 +17,8 @@ export function TileCard({ tile, style }: { tile: Tile; style?: CSSProperties })
       className="tile"
       aria-label={tile.title}
       aria-roledescription={`${KIND_LABELS[tile.kind]} tile`}
+      data-tile-id={tile.id}
+      tabIndex={0}
       style={style}
     >
       <header className="tile-head">
