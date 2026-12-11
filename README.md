@@ -42,6 +42,10 @@ inlay/
 │   ├── api/               # TypeScript API: Hono framework, Scalar docs,
 │   │   │                  #   Pino logging, in-memory mock data
 │   │   └── src/
+│   │       ├── app.ts     # Hono routes and middleware, shared by the
+│   │       │              #   local server, tests and Vercel
+│   │       ├── server.ts  # local Node entry point
+│   │       ├── routes/
 │   │       └── utils/     # pure, unit-tested helpers
 │   │                      #   (tests in __tests__/)
 │   ├── client/            # React frontend: Vite, TanStack Query,
@@ -50,8 +54,10 @@ inlay/
 │   │       ├── components/
 │   │       └── utils/     # pure, unit-tested helpers
 │   │                      #   (tests in __tests__/)
-│   └── shared/            # Zod schemas and types shared by
-│                          #   client and api
+│   ├── e2e/               # Playwright tests against the running
+│   │                      #   client and api
+│   └── shared/            # Zod schemas, types and endpoint contract
+│                          #   shared by client and api
 └── specs/
     ├── inlay-spec.md      # design spec, converted from the design handoff
     ├── tech-spec.md       # technical decisions
@@ -136,9 +142,11 @@ npm run test:api
 
 Playwright launches a real browser against the running client and api, so these tests cover the full flow between them, including canvas interactions like drag and pan.
 
+The tests use the Google Chrome installed on your machine (macOS, Windows or Linux x64), so there is no separate browser download. Chrome must be installed.
+
 ``` bash
-# First run only: download the Playwright browsers
-npx playwright install
+# Optional: install Google Chrome through Playwright if it's missing
+npx playwright install chrome
 
 # Run Playwright end-to-end tests
 npm run test:e2e
@@ -184,7 +192,9 @@ The api serves realistic mock data from memory and simulates a slow backend, so 
 | `MOCK_LATENCY_MS` | api | `200-800` | Simulated delay range per request. `0` turns it off |
 | `MOCK_FAILURE_RATE` | api | `0` | Share of generation jobs that fail at random, e.g. `0.15`. Off by default; the seeded failure demo works either way |
 | `RATE_LIMIT_ENABLED` | api | `true` | Turns rate limiting off for tests |
-| `VITE_API_URL` | client | `http://localhost:3000` | Where the client sends api requests |
+| `CORS_ORIGINS` | api | `http://localhost:5173` | Comma-separated origins allowed to call the api |
+| `LOG_LEVEL` | api | `info` | Pino log level (`silent` in unit tests) |
+| `VITE_API_URL` | client | `http://localhost:3000` | Where the client sends api requests. Empty means same origin |
 
 Unit and E2E tests set latency to `0` and turn rate limiting off, and use the seeded tile to test failure and retry, so results are predictable.
 
@@ -242,7 +252,7 @@ Extras from the brief's "Standing Out" list (update as built):
  - **API security headers** with Hono `secureHeaders()`
  - **Global rate limiting:** move the counters from memory to a shared store (e.g. Redis) or Vercel's firewall rate limiting, so limits hold across Vercel instances
  - **Content Security Policy and security headers** on the client (set in `vercel.json`): CSP limits where scripts, styles and images can load from, plus HSTS, `X-Content-Type-Options`, `Referrer-Policy` and frame protection
- - **Restrict CORS** to the live client's domain (read allowed origins from an env var) for deployed environments
+ - **Set `CORS_ORIGINS`** to the live client's domain in deployed environments (the api already reads it)
  - **CI/CD pipeline** (e.g. GitHub Actions) running E2E tests on pull requests, along with lint, type check and unit tests, since local git hooks can be skipped
  - **Zustand** for client UI state (camera, selection) if it grows beyond local React hooks. Alternatives include Context API and Jotai.
  - **Storybook** for browsing tile states in isolation as the component library grows
