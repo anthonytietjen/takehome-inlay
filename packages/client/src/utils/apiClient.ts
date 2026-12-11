@@ -23,17 +23,33 @@ export function buildUrl(baseUrl: string, path: string): string {
   return `${baseUrl.replace(/\/+$/, "")}${path}`;
 }
 
+/** Fills Express-style params into a path: ("/api/inlays/:id", { id: "descent" }) -> "/api/inlays/descent". */
+export function fillPath(path: string, params: Record<string, string> = {}): string {
+  return path.replace(/:([A-Za-z0-9_]+)/g, (_, name: string) => {
+    const value = params[name];
+    if (value === undefined) throw new Error(`Missing path param "${name}" for ${path}`);
+    return encodeURIComponent(value);
+  });
+}
+
+export type CallOptions = {
+  /** Values for the endpoint's path params, e.g. { id: "descent" }. */
+  params?: Record<string, string>;
+  baseUrl?: string;
+};
+
 /**
  * Calls an endpoint from the shared contract and validates the response with
  * the same Zod schema the api uses, so a contract mismatch fails here, loudly.
  */
 export async function call<TSchema extends z.ZodType>(
   endpoint: Endpoint<TSchema>,
-  baseUrl: string = API_BASE_URL,
+  { params, baseUrl = API_BASE_URL }: CallOptions = {},
 ): Promise<z.infer<TSchema>> {
+  const url = buildUrl(baseUrl, fillPath(endpoint.path, params));
   let res: Response;
   try {
-    res = await fetch(buildUrl(baseUrl, endpoint.path), { method: endpoint.method });
+    res = await fetch(url, { method: endpoint.method });
   } catch {
     throw new ApiError("Could not reach the api", 0, "NETWORK_ERROR");
   }

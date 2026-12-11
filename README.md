@@ -55,7 +55,8 @@ inlay/
 │   ├── client/            # React frontend: Vite, TanStack Query,
 │   │   │                  #   UI components
 │   │   └── src/
-│   │       ├── components/
+│   │       ├── components/ # inlay view, canvas, tiles
+│   │       ├── hooks/     # TanStack Query data hooks
 │   │       └── utils/     # pure, unit-tested helpers
 │   │                      #   (tests in __tests__/)
 │   ├── e2e/               # Playwright tests against the running
