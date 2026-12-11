@@ -37,7 +37,7 @@ Technical decisions for the build. The visual and interaction design lives in [i
 ## API
 
 - **Hono** server, REST/JSON.
-- **OpenAPI** spec generated from the Zod schemas, served at `/openapi.json`; **Scalar** serves the docs at `/docs`.
+- **OpenAPI** spec generated from the Zod schemas, served at `/api/openapi.json`; **Scalar** serves the docs at `/api/docs`.
 - **Pino** structured JSON logging, with Hono `requestId()` on each request.
 - Central error handler with one error shape: `{ error: { code, message, requestId, details? } }`. Status codes: 400 (Zod validation, field errors in `details`), 404, 429, 500 (generic message, full error logged). A failed generation job is a `failed` job status, not an HTTP error.
 - Rate limiting per client IP (read from `x-forwarded-for` behind Vercel's proxy) with `hono-rate-limiter`: 100 requests/min overall, 10/min for `POST /api/tiles/:id/generate`. Returns `429` with `Retry-After`; the client shows a message. In-memory counters, so limits are per Vercel instance for now. Limits are configurable and turned off in unit and E2E tests, like the mock latency.
@@ -109,11 +109,10 @@ Husky at the repo root.
 
 ## Deployment
 
-- Deployed to **Vercel**.
-- Client: static Vite build.
-- API: Hono running as Vercel Functions.
+- Deployed to **Vercel** as **one project**: client and api share a domain, so production needs no CORS.
+- Settings live in `vercel.json` (install, build, output directory, rewrites), not the dashboard.
+- Client: static Vite build from `packages/client/dist`. `.env.production` sets `VITE_API_URL` empty, so it calls `/api/...` on the same origin.
+- API: `api/index.js` at the repo root is a Vercel Function. It imports `createApp()` from the tsup bundle (`packages/api/dist/app.js`, built before functions are packaged) and exports `app.fetch` as the handler for each HTTP method. Hono 5 has no `hono/vercel` adapter, and none is needed: Vercel functions accept standard `Request` to `Response` handlers.
+- A rewrite sends `/api/(.*)` to the function, so all api routes (including `/api/docs` and `/api/openapi.json`) live under `/api`.
 - The in-memory store lives inside the function, so data resets on cold starts and is not shared between instances. Acceptable for a mock; seeded data keeps the demo consistent.
 
-## Open questions
-
-- Vercel layout: one project (client and api on the same domain) or two projects (separate domains, so production CORS is needed at launch).

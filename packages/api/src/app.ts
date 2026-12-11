@@ -48,11 +48,11 @@ export function createApp() {
 
   app.route("/", healthRoutes);
 
-  app.doc31("/openapi.json", {
+  app.doc31("/api/openapi.json", {
     openapi: "3.1.0",
     info: { title: "Inlay API", version: "0.1.0" },
   });
-  app.get("/docs", Scalar({ url: "/openapi.json", pageTitle: "Inlay API" }));
+  app.get("/api/docs", Scalar({ url: "/api/openapi.json", pageTitle: "Inlay API" }));
 
   app.notFound((c) => {
     const body: ErrorResponse = {
