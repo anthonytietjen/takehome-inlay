@@ -12,26 +12,36 @@ This repo is a working prototype: a React client and a TypeScript api that share
 
 The design handoff describes a full product. With a 1 to 3 hour budget, this first version focuses on the core loop and the API boundary.
 
-**In scope**
+**Built**
 
-- A pannable canvas with seeded clusters of the four tile kinds (image, thought, mood, deck)
-- Adding tiles, and a first-run empty state with starter presets
+- The design system from the handoff: Geist type scale, the ground ramp and veils, pills by state, and the reference canvas layout
+- A canvas camera that fits the board to the window, pans (drag, touch, scroll, arrow keys) and zooms (pinch, Ctrl/⌘ + scroll, `+` / `-`), with the coordinate readout and the three zoom tiers: Interactive, Read-only and Blueprint
+- Seeded clusters of the four tile kinds (image, thought, mood, deck)
+- A live Deck tile: its dial, sliders and grade re-grade the cluster's images as you move them
 - Simulated image generation: queued, refining with progress, done, or failed with retry
-- ⌘K search that moves the camera to the matching tile
-- Loading, empty and error states, plus the sync status pill
+- Loading (skeleton board), first-run empty, not-found and error states, plus the sync and refining status in the chrome
+- Responsive from phones to wide monitors, with reduced motion respected
+
+**Try the states**
+
+- First-run empty state: https://inlayatietjen.vercel.app/?inlay=first-run
+- Not found: https://inlayatietjen.vercel.app/?inlay=no-such-inlay
+- Generation failure and retry: press **Make it** on **Chamber: plate 02** on the main board
 
 **Out of scope for now**
 
-- Drag-to-extrude with ratio snapping, filaments (links between tiles) and zoom tiers
+- Adding and moving tiles, starter presets and ⌘K search
+- Drag-to-extrude with ratio snapping, and filaments (links between tiles)
+- Saving deck changes (they're live but local to the session)
 - Multiplayer, comments and permissions
 - Undo stacks and sound
 
 **Assumptions**
 
 - Image generation is simulated with stock images from the design handoff. No real AI model is called.
-- Single user, no sign-in. The api starts with one seeded inlay ("Descent: concept board").
+- Single user, no sign-in. The api starts with the seeded "Descent: concept board" and an empty "Untitled inlay" (`first-run`) for the first-run state.
 - Data is held in memory, so it resets when the api restarts (and on Vercel cold starts).
-- Desktop first, designed at 1440×900 like the handoff, using a recent version of Chrome, Firefox or Safari.
+- Desktop first, designed at 1440×900 like the handoff, and fitted to smaller windows and phones. A recent version of Chrome, Firefox or Safari.
 - UI copy follows the design's vocabulary: tile, cluster and inlay (never card, node or board).
 
 ## Project Structure
@@ -55,8 +65,8 @@ inlay/
 │   ├── client/            # React frontend: Vite, TanStack Query,
 │   │   │                  #   UI components
 │   │   └── src/
-│   │       ├── components/ # inlay view, canvas, tiles
-│   │       ├── hooks/     # TanStack Query data hooks
+│   │       ├── components/ # inlay view, canvas, tiles, states
+│   │       ├── hooks/     # data hooks, camera, deck grade
 │   │       └── utils/     # pure, unit-tested helpers
 │   │                      #   (tests in __tests__/)
 │   ├── e2e/               # Playwright tests against the running
