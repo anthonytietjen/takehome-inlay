@@ -143,4 +143,10 @@ export const seedInlays: InlayDetail[] = [
       },
     ],
   },
+  {
+    // An inlay with nothing laid yet, for the first-run empty state (spec 07).
+    inlay: { id: "first-run", name: "Untitled inlay", updatedAt: "2026-12-11T09:00:00.000Z" },
+    clusters: [],
+    tiles: [],
+  },
 ];

@@ -1,8 +1,9 @@
 import { InlayView } from "./components/InlayView";
 
-/** One seeded inlay for now. Picking between inlays can come later. */
-const INLAY_ID = "descent";
+/** The seeded Descent board, unless the URL names another inlay (`?inlay=first-run`). */
+const DEFAULT_INLAY_ID = "descent";
 
 export function App() {
-  return <InlayView inlayId={INLAY_ID} />;
+  const inlayId = new URLSearchParams(window.location.search).get("inlay") || DEFAULT_INLAY_ID;
+  return <InlayView inlayId={inlayId} />;
 }

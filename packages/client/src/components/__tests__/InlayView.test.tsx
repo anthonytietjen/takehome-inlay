@@ -11,6 +11,7 @@ describe("InlayView", () => {
   it("shows a loading state, then the inlay", async () => {
     renderWithQuery(<InlayView inlayId="test" />);
     expect(screen.getByRole("status")).toHaveTextContent("Loading inlay");
+    expect(screen.getByTestId("canvas-skeleton")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Test board" })).toBeInTheDocument();
     expect(screen.getByTestId("cluster-label")).toHaveTextContent("4 tiles");
   });
@@ -49,6 +50,23 @@ describe("InlayView", () => {
   it("shows an empty state for an inlay without tiles", async () => {
     server.use(http.get(inlayUrl, () => HttpResponse.json({ ...testInlay, tiles: [] })));
     renderWithQuery(<InlayView inlayId="test" />);
-    expect(await screen.findByText("This inlay is empty.")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Lay your first inlay" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a not-found state with a way back", async () => {
+    server.use(
+      http.get(inlayUrl, () =>
+        HttpResponse.json({ error: { code: "NOT_FOUND", message: "No inlay" } }, { status: 404 }),
+      ),
+    );
+    renderWithQuery(<InlayView inlayId="nope" />);
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByRole("heading", { name: "Inlay not found" })).toBeInTheDocument();
+    expect(within(alert).getByRole("link", { name: "Open the Descent board" })).toHaveAttribute(
+      "href",
+      "/",
+    );
   });
 });

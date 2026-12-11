@@ -80,6 +80,9 @@ p {
 
 /* Buttons (spec 01 component contract) */
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: 46px;
   padding: 0 18px;
   border: 0;
@@ -184,25 +187,6 @@ p {
 }
 
 /* Page states */
-.state {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  width: fit-content;
-  height: fit-content;
-}
-
-.dialog {
-  width: min(100% - 48px, 440px);
-  padding: 32px;
-  border-radius: var(--r-md);
-  background: var(--s1);
-  box-shadow: var(--overlay-shadow);
-  display: grid;
-  justify-items: start;
-  gap: 16px;
-}
-
 /* App chrome (spec 03): floating panels over the canvas */
 .chrome {
   position: fixed;
@@ -1007,5 +991,160 @@ p {
 
   .readout-right .chrome-divider {
     display: none;
+  }
+}
+
+/* States: loading skeleton, first-run empty, error dialog (spec 07 and 09) */
+.ground {
+  position: fixed;
+  inset: 0;
+  background-color: var(--obs);
+  background-image: radial-gradient(circle at 1px 1px, var(--veil-2) 1px, transparent 0);
+  background-size: 30px 30px;
+  background-position: center;
+}
+
+.state-ground {
+  display: grid;
+  place-items: center;
+  padding: 96px 24px;
+}
+
+.state-ground::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(120% 92% at 50% 46%, transparent 42%, rgba(3, 4, 8, 0.78) 100%);
+}
+
+.state-note {
+  position: fixed;
+  z-index: 10;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+}
+
+.skeleton-line {
+  display: block;
+  width: 140px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--veil);
+}
+
+.skeleton-board {
+  position: relative;
+  width: min(940px, 100%);
+}
+
+.skeleton-label {
+  width: 180px;
+  height: 22px;
+  margin-bottom: 12px;
+}
+
+.skeleton-bed {
+  position: relative;
+  aspect-ratio: 940 / 610;
+  border-radius: var(--r-md);
+  background: var(--s1);
+  margin: 0;
+  box-sizing: border-box;
+}
+
+.skeleton-tile {
+  position: absolute;
+  margin: 2.5%;
+  margin-right: 0;
+  margin-bottom: 0;
+  border-radius: var(--r-md);
+  background: var(--s2);
+  overflow: hidden;
+  opacity: 0;
+  animation: skeleton-in 420ms var(--ease) forwards;
+}
+
+/* Frosted beam, once per 1.7s (spec 09 Queued) */
+.skeleton-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, var(--veil-3) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: skeleton-beam 1.7s var(--ease) infinite;
+}
+
+@keyframes skeleton-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes skeleton-beam {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.empty {
+  position: relative;
+  max-width: 560px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Display (spec 01): 56 / 400 / -0.05em / 1.0 */
+.display {
+  margin: 0;
+  font: 400 56px / 1 var(--font);
+  letter-spacing: -0.05em;
+}
+
+.empty a {
+  color: var(--ink);
+}
+
+.dialog {
+  position: relative;
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 24px;
+  border-radius: var(--r-md);
+  background: var(--s1);
+  box-shadow: inset 0 0 0 1px rgba(232, 163, 61, 0.35);
+}
+
+.dialog p {
+  margin: 0;
+}
+
+.dialog .button {
+  margin-top: 8px;
+  text-decoration: none;
+}
+
+.dialog-title {
+  margin: 4px 0 0;
+  font: 400 24px / 1.15 var(--font);
+  letter-spacing: -0.03em;
+}
+
+@media (max-width: 600px) {
+  .display {
+    font-size: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-tile {
+    opacity: 1;
   }
 }

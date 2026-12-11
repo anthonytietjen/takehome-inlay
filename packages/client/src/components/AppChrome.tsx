@@ -1,7 +1,10 @@
 import { useActiveJobCount } from "../hooks/useActiveJobCount";
 
-/** Floating chrome over the canvas (spec 03): wordmark, inlay name, sync and refining state. */
-export function AppChrome({ inlayName }: { inlayName: string }) {
+/**
+ * Floating chrome over the canvas (spec 03): wordmark, inlay name, sync and refining state.
+ * While loading it shows a placeholder bar; without an inlay (on errors), just the wordmark.
+ */
+export function AppChrome({ inlayName, loading }: { inlayName?: string; loading?: boolean }) {
   const refining = useActiveJobCount();
 
   return (
@@ -9,12 +12,23 @@ export function AppChrome({ inlayName }: { inlayName: string }) {
       <div className="chrome-panel">
         <Logo />
         <span className="chrome-wordmark">Inlay</span>
-        <span className="chrome-divider" aria-hidden />
-        <h1 className="chrome-name">{inlayName}</h1>
-        <span className="capsule">
-          <span className="capsule-ring" aria-hidden />
-          <span className="mono-label">Synced to cloud</span>
-        </span>
+        {inlayName ? (
+          <>
+            <span className="chrome-divider" aria-hidden />
+            <h1 className="chrome-name">{inlayName}</h1>
+            <span className="capsule">
+              <span className="capsule-ring" aria-hidden />
+              <span className="mono-label">Synced to cloud</span>
+            </span>
+          </>
+        ) : (
+          loading && (
+            <>
+              <span className="chrome-divider" aria-hidden />
+              <span className="skeleton-line" aria-hidden />
+            </>
+          )
+        )}
       </div>
       {refining > 0 && (
         <div className="chrome-panel chrome-right" role="status">
