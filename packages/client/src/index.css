@@ -708,6 +708,7 @@ p {
 
 .deck-sliders {
   flex: 1;
+  min-width: 0;
   max-width: 290px;
   display: flex;
   flex-direction: column;
@@ -721,11 +722,13 @@ p {
 }
 
 .deck-slider .mono-label {
+  flex: none;
   width: 64px;
 }
 
 .deck-slider input {
   flex: 1;
+  min-width: 0;
   height: 14px;
   margin: 0;
   appearance: none;
@@ -773,17 +776,13 @@ p {
 }
 
 .deck-grade {
+  flex: none;
   margin: 0 0 0 auto;
   padding: 0;
   border: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-.deck-grade legend {
-  padding: 0;
-  margin-bottom: 8px;
 }
 
 .segmented {
@@ -841,4 +840,172 @@ p {
 
 .beats li:hover::before {
   background: var(--accent);
+}
+
+/* Canvas camera: the ground no longer scrolls, the camera moves it */
+.canvas-viewport {
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+
+.canvas-viewport:active {
+  cursor: grabbing;
+}
+
+.canvas-viewport:focus-visible::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  cursor: default;
+}
+
+.canvas .tile,
+.canvas .cluster-label {
+  cursor: auto;
+}
+
+/* Bottom readout (spec 03) */
+.readout {
+  position: fixed;
+  z-index: 10;
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 4px 4px 12px;
+  border-radius: var(--r-md);
+  background: var(--s1);
+}
+
+.readout-left {
+  left: 24px;
+  padding-left: 4px;
+}
+
+.readout-right {
+  right: 24px;
+}
+
+.readout-coords {
+  white-space: pre;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.readout-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 160ms var(--ease);
+}
+
+.readout-button:hover {
+  background: var(--veil);
+}
+
+.readout-button:focus-visible {
+  outline: 1px solid var(--accent);
+}
+
+.kbd {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--veil);
+  font: 500 12px / 1.2 var(--font-mono);
+  color: var(--ink-2);
+}
+
+/* Read-only tier (spec 08): controls freeze into readouts */
+[data-tier="Read-only"] .tile :is(button, input, label) {
+  pointer-events: none;
+}
+
+[data-tier="Read-only"] .tile .chip-button {
+  background: transparent;
+  color: var(--ink-2);
+}
+
+/* Blueprint tier (spec 08): obsidian slabs with a specular rim; only names and state survive */
+[data-tier="Blueprint"] .tile {
+  background: var(--obs);
+  box-shadow:
+    inset 0 1px 0 var(--veil-2),
+    inset 0 0 0 1px var(--veil-3);
+}
+
+[data-tier="Blueprint"] .tile > :not(.tile-head) {
+  visibility: hidden;
+}
+
+[data-tier="Blueprint"] .tile-head {
+  height: auto;
+  padding: 16px;
+  align-items: flex-start;
+}
+
+[data-tier="Blueprint"] .tile-title {
+  font-size: 40px;
+  line-height: 1.1;
+  white-space: normal;
+}
+
+[data-tier="Blueprint"] .tile-head .status {
+  display: none;
+}
+
+[data-tier="Blueprint"] .cluster-label {
+  transform: scale(2.4);
+  transform-origin: 0 100%;
+}
+
+/* Phones: keep the chrome to the essentials */
+@media (max-width: 600px) {
+  .chrome {
+    top: 12px;
+    left: 12px;
+    right: 12px;
+  }
+
+  .chrome-panel .capsule,
+  .chrome-panel .chrome-divider {
+    display: none;
+  }
+
+  .readout {
+    bottom: 12px;
+  }
+
+  .readout-left {
+    left: 12px;
+  }
+
+  .readout-right {
+    right: 12px;
+  }
+
+  .readout-coords {
+    display: none;
+  }
+
+  .readout-right .chrome-divider {
+    display: none;
+  }
 }

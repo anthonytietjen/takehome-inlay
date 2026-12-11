@@ -1,0 +1,189 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type RefObject,
+} from "react";
+import { fitCamera, nextPreset, panBy, zoomAt, type Camera, type Insets } from "../utils/camera";
+import type { Rect } from "../utils/layout";
+
+/** Room kept clear for the chrome above and the readout below when fitting. */
+export const FIT_INSETS: Insets = { top: 80, right: 24, bottom: 72, left: 24 };
+/** Arrow keys pan this far (Shift: four times as far). */
+const KEY_PAN = 60;
+/** A press has to move this far before it becomes a pan, so clicks and taps still work. */
+const DRAG_THRESHOLD = 3;
+/** Mouse presses on these don't pan: they're controls, or tile content. */
+const MOUSE_NO_PAN = "button, input, label, a, .tile, .cluster-label";
+/** Touch presses on these don't pan (sliders and buttons). Elsewhere, even on a tile, they do. */
+const TOUCH_NO_PAN = "button, input, label, a";
+
+type Pointer = { x: number; y: number; startX: number; startY: number; panning: boolean };
+
+/**
+ * The canvas camera: fits the scene on load (and on resize, until the user moves),
+ * pans by drag, touch, trackpad scroll and arrow keys, and zooms by pinch,
+ * Ctrl or ⌘ + scroll, + and -, and the zoom presets.
+ */
+export function useCamera(viewportRef: RefObject<HTMLElement | null>, scene: Rect) {
+  const [camera, setCamera] = useState<Camera | null>(null);
+  const moved = useRef(false);
+  const pointers = useRef(new Map<number, Pointer>());
+  const pinch = useRef<{ distance: number; zoom: number } | null>(null);
+
+  const viewportSize = useCallback(() => {
+    const el = viewportRef.current;
+    return { width: el?.clientWidth ?? 0, height: el?.clientHeight ?? 0 };
+  }, [viewportRef]);
+
+  const fit = useCallback(() => {
+    moved.current = false;
+    setCamera(fitCamera(scene, viewportSize(), FIT_INSETS));
+  }, [scene, viewportSize]);
+
+  const move = useCallback((update: (c: Camera) => Camera) => {
+    moved.current = true;
+    setCamera((c) => (c ? update(c) : c));
+  }, []);
+
+  const zoomTo = useCallback(
+    (zoom: number | ((current: number) => number)) => {
+      const { width, height } = viewportSize();
+      move((c) =>
+        zoomAt(c, typeof zoom === "function" ? zoom(c.zoom) : zoom, {
+          x: width / 2,
+          y: height / 2,
+        }),
+      );
+    },
+    [move, viewportSize],
+  );
+
+  // Fit before the first paint (it needs the viewport's measured size), and again
+  // on resize until the user moves the camera.
+  useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- measuring the DOM, then placing the camera, is what a layout effect is for
+    fit();
+    const el = viewportRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => !moved.current && fit());
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [fit, viewportRef]);
+
+  // Wheel: scroll pans, Ctrl or ⌘ + scroll (and trackpad pinch) zooms at the cursor.
+  // Added by hand because React's wheel listener is passive and can't preventDefault.
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) {
+        const box = el.getBoundingClientRect();
+        const at = { x: e.clientX - box.left, y: e.clientY - box.top };
+        move((c) => zoomAt(c, c.zoom * Math.exp(-e.deltaY * 0.01), at));
+      } else {
+        move((c) => panBy(c, -e.deltaX, -e.deltaY));
+      }
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [move, viewportRef]);
+
+  const onPointerDown = (e: PointerEvent<HTMLElement>) => {
+    const target = e.target as Element;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (target.closest(e.pointerType === "touch" ? TOUCH_NO_PAN : MOUSE_NO_PAN)) return;
+    pointers.current.set(e.pointerId, {
+      x: e.clientX,
+      y: e.clientY,
+      startX: e.clientX,
+      startY: e.clientY,
+      panning: false,
+    });
+    if (pointers.current.size === 2) pinch.current = null;
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLElement>) => {
+    const p = pointers.current.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x;
+    const dy = e.clientY - p.y;
+    if (!p.panning) {
+      if (Math.hypot(e.clientX - p.startX, e.clientY - p.startY) < DRAG_THRESHOLD) return;
+      p.panning = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      // Pan the part of the drag that came before the threshold, too.
+      move((c) => panBy(c, e.clientX - p.startX, e.clientY - p.startY));
+      p.x = e.clientX;
+      p.y = e.clientY;
+      return;
+    }
+    p.x = e.clientX;
+    p.y = e.clientY;
+
+    if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()];
+      const distance = Math.hypot(a.x - b.x, a.y - b.y);
+      const box = e.currentTarget.getBoundingClientRect();
+      const mid = { x: (a.x + b.x) / 2 - box.left, y: (a.y + b.y) / 2 - box.top };
+      setCamera((c) => {
+        if (!c) return c;
+        pinch.current ??= { distance, zoom: c.zoom };
+        const next = panBy(c, dx / 2, dy / 2);
+        return zoomAt(next, (pinch.current.zoom * distance) / pinch.current.distance, mid);
+      });
+      moved.current = true;
+    } else {
+      move((c) => panBy(c, dx, dy));
+    }
+  };
+
+  const onPointerUp = (e: PointerEvent<HTMLElement>) => {
+    pointers.current.delete(e.pointerId);
+    pinch.current = null;
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    // Only when the canvas itself has focus, so sliders keep their arrow keys.
+    if (e.target !== e.currentTarget) return;
+    const step = e.shiftKey ? KEY_PAN * 4 : KEY_PAN;
+    const pans: Record<string, [number, number]> = {
+      ArrowLeft: [step, 0],
+      ArrowRight: [-step, 0],
+      ArrowUp: [0, step],
+      ArrowDown: [0, -step],
+    };
+    if (pans[e.key]) {
+      move((c) => panBy(c, ...pans[e.key]));
+    } else if (e.key === "+" || e.key === "=") {
+      zoomTo((z) => z * 1.25);
+    } else if (e.key === "-" || e.key === "_") {
+      zoomTo((z) => z * 0.8);
+    } else if (e.key === "!" || (e.shiftKey && e.code === "Digit1")) {
+      fit();
+    } else if (e.key === "0" && (e.metaKey || e.ctrlKey)) {
+      zoomTo(1);
+    } else {
+      return;
+    }
+    e.preventDefault();
+  };
+
+  return {
+    camera,
+    fit,
+    cycleZoom: () => zoomTo(nextPreset),
+    handlers: {
+      onPointerDown,
+      onPointerMove,
+      onPointerUp,
+      onPointerCancel: onPointerUp,
+      onKeyDown,
+    },
+  };
+}
