@@ -40,7 +40,7 @@ export default defineConfig({
           cwd: "../..",
           url: "http://localhost:3000/api/health",
           reuseExistingServer: !isCI,
-          env: { LOG_LEVEL: "warn" },
+          env: { LOG_LEVEL: "warn", MOCK_LATENCY_MS: "0", RATE_LIMIT_ENABLED: "false" },
         },
         {
           command: "npm run dev -w @inlay/client",
