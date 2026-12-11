@@ -79,7 +79,7 @@ Drag, pan and extrude are left to Playwright, since jsdom has no real layout or 
 
 Playwright runs in the locally installed Google Chrome (`channel: "chrome"`), so setup needs no browser download. Chrome must be installed (macOS, Windows or Linux x64).
 
-E2E tests run against localhost by default (Playwright starts or reuses the dev servers). Setting `E2E_BASE_URL` points them at a deployed site, such as a Vercel preview, and skips the local servers. `VERCEL_AUTOMATION_BYPASS_SECRET`, when set, is sent as the `x-vercel-protection-bypass` header to get past preview deployment protection. API-level E2E tests use Playwright's `request` fixture against the same base URL.
+E2E tests run against localhost by default (Playwright starts or reuses the dev servers). Setting `E2E_BASE_URL` points them at a deployed site, such as a Vercel preview, and skips the local servers. `VERCEL_AUTOMATION_BYPASS_SECRET` (from the environment or the git-ignored `packages/e2e/.env`), when set, is sent as the `x-vercel-protection-bypass` header to get past preview deployment protection. API-level E2E tests use Playwright's `request` fixture against the same base URL.
 
 ### Coverage
 
