@@ -1,4 +1,7 @@
 import type { InlayDetail, Tile } from "@inlay/shared";
+import { useMemo, useState } from "react";
+import { ClusterGradeContext, type ClusterGrades } from "../hooks/useClusterGrade";
+import type { DeckSettings } from "../utils/grade";
 import { boundsOf, relativeTo, type Rect } from "../utils/layout";
 import { TileCard } from "./TileCard";
 
@@ -23,48 +26,71 @@ export function Canvas({ detail }: { detail: InlayDetail }) {
     h: scene.h + CANVAS_MARGIN.y + 120,
   };
   const floating = detail.tiles.filter((t) => t.clusterId === null);
+  const grades = useDeckGrades(detail.tiles);
 
   return (
-    <div className="canvas-viewport" data-testid="canvas-ground">
-      <div className="canvas" style={{ width: origin.w, height: origin.h }}>
-        {detail.clusters.map((cluster) => {
-          const tiles = detail.tiles.filter((t) => t.clusterId === cluster.id);
-          if (tiles.length === 0) return null;
-          const bed = relativeTo(boundsOf(tiles, CLUSTER_PADDING), origin);
-          return (
-            <div key={cluster.id}>
-              <div
-                className="cluster-label"
-                data-testid="cluster-label"
-                style={{ left: bed.x, top: bed.y - LABEL_OFFSET }}
-              >
-                <Grip />
-                <span className="cluster-name">{cluster.name}</span>
-                <span className="tag tag-ink">{tiles.length} tiles</span>
+    <ClusterGradeContext value={grades}>
+      <div className="canvas-viewport" data-testid="canvas-ground">
+        <div className="canvas" style={{ width: origin.w, height: origin.h }}>
+          {detail.clusters.map((cluster) => {
+            const tiles = detail.tiles.filter((t) => t.clusterId === cluster.id);
+            if (tiles.length === 0) return null;
+            const bed = relativeTo(boundsOf(tiles, CLUSTER_PADDING), origin);
+            return (
+              <div key={cluster.id}>
+                <div
+                  className="cluster-label"
+                  data-testid="cluster-label"
+                  style={{ left: bed.x, top: bed.y - LABEL_OFFSET }}
+                >
+                  <Grip />
+                  <span className="cluster-name">{cluster.name}</span>
+                  <span className="tag tag-ink">{tiles.length} tiles</span>
+                </div>
+                <section
+                  role="group"
+                  aria-label={cluster.name}
+                  className="cluster"
+                  style={position(bed)}
+                >
+                  {tiles.map((tile) => (
+                    <PlacedTile
+                      key={tile.id}
+                      tile={tile}
+                      origin={{ ...origin, x: origin.x + bed.x, y: origin.y + bed.y }}
+                    />
+                  ))}
+                </section>
               </div>
-              <section
-                role="group"
-                aria-label={cluster.name}
-                className="cluster"
-                style={position(bed)}
-              >
-                {tiles.map((tile) => (
-                  <PlacedTile
-                    key={tile.id}
-                    tile={tile}
-                    origin={{ ...origin, x: origin.x + bed.x, y: origin.y + bed.y }}
-                  />
-                ))}
-              </section>
-            </div>
-          );
-        })}
-        {floating.map((tile) => (
-          <PlacedTile key={tile.id} tile={tile} origin={origin} />
-        ))}
+            );
+          })}
+          {floating.map((tile) => (
+            <PlacedTile key={tile.id} tile={tile} origin={origin} />
+          ))}
+        </div>
       </div>
-    </div>
+    </ClusterGradeContext>
   );
+}
+
+/**
+ * Live deck settings per cluster, starting from each cluster's deck tile.
+ * Local to the session: moving a slider re-grades the plates but isn't saved yet.
+ */
+function useDeckGrades(tiles: Tile[]): ClusterGrades {
+  const [overrides, setOverrides] = useState<Record<string, Partial<DeckSettings>>>({});
+  return useMemo(() => {
+    const decks = new Map<string, DeckSettings>();
+    for (const t of tiles) if (t.kind === "deck" && t.clusterId) decks.set(t.clusterId, t.content);
+    return {
+      get: (clusterId) => {
+        const base = decks.get(clusterId);
+        return base && { ...base, ...overrides[clusterId] };
+      },
+      update: (clusterId, patch) =>
+        setOverrides((all) => ({ ...all, [clusterId]: { ...all[clusterId], ...patch } })),
+    };
+  }, [tiles, overrides]);
 }
 
 function PlacedTile({ tile, origin }: { tile: Tile; origin: Rect }) {

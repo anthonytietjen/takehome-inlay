@@ -31,9 +31,8 @@ describe("TileCard", () => {
     expect(screen.getByText("+7")).toBeInTheDocument();
   });
 
-  it("shows a deck tile's settings", () => {
+  it("draws deck tiles with DeckTile", () => {
     render(<TileCard tile={tile("t-deck")} />);
-    expect(screen.getByText("0.25")).toBeInTheDocument();
-    expect(screen.getByText("silver")).toBeInTheDocument();
+    expect(screen.getByRole("meter", { name: "Creative drift" })).toBeInTheDocument();
   });
 });

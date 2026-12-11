@@ -1,6 +1,7 @@
 import type { Tile } from "@inlay/shared";
 import type { CSSProperties } from "react";
 import { KIND_LABELS, STATUS_LABELS } from "../utils/tileLabels";
+import { DeckTile } from "./DeckTile";
 import { ImageTile } from "./ImageTile";
 import { TileStatus } from "./TileStatus";
 
@@ -8,6 +9,8 @@ import { TileStatus } from "./TileStatus";
 export function TileCard({ tile, style }: { tile: Tile; style?: CSSProperties }) {
   // Image tiles generate, so they have their own component.
   if (tile.kind === "image") return <ImageTile tile={tile} style={style} />;
+  // Deck tiles hold live controls, so they have their own component too.
+  if (tile.kind === "deck") return <DeckTile tile={tile} style={style} />;
 
   return (
     <article
@@ -29,7 +32,7 @@ export function TileCard({ tile, style }: { tile: Tile; style?: CSSProperties })
   );
 }
 
-function TileBody({ tile }: { tile: Exclude<Tile, { kind: "image" }> }) {
+function TileBody({ tile }: { tile: Extract<Tile, { kind: "thought" | "mood" }> }) {
   switch (tile.kind) {
     case "thought":
       return (
@@ -61,21 +64,6 @@ function TileBody({ tile }: { tile: Exclude<Tile, { kind: "image" }> }) {
         </div>
       );
     }
-    case "deck":
-      return (
-        <dl className="tile-body deck">
-          {(["drift", "density", "grain", "mist"] as const).map((key) => (
-            <div key={key}>
-              <dt className="mono-label">{key}</dt>
-              <dd className="mono-data">{tile.content[key].toFixed(2)}</dd>
-            </div>
-          ))}
-          <div>
-            <dt className="mono-label">grade</dt>
-            <dd className="mono-data">{tile.content.grade}</dd>
-          </div>
-        </dl>
-      );
   }
 }
 

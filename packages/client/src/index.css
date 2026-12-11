@@ -451,19 +451,6 @@ p {
   color: var(--ink-2);
 }
 
-/* Deck tile */
-.deck {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  padding: 0 18px;
-}
-
-.deck dd {
-  margin: 4px 0 0;
-}
-
 /* Image tile: the plate bleeds to the tile's edges, with a scrim where it meets the footer */
 .plate {
   position: relative;
@@ -588,4 +575,270 @@ p {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Large image tile controls (reference canvas): prompt, chips, actions, variation key */
+.image-controls {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 11px 11px;
+}
+
+.prompt {
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--s1);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chip {
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--veil);
+  font: 500 12px / 1.9 var(--font-mono);
+}
+
+.actions {
+  display: flex;
+  gap: 4px;
+}
+
+.actions .chip-button {
+  flex: 1;
+}
+
+.chip-button:disabled {
+  color: var(--ink-2);
+  cursor: not-allowed;
+}
+
+.chip-button:disabled:hover {
+  background: var(--veil);
+}
+
+.chip-button-placeholder {
+  visibility: hidden;
+}
+
+.push-right {
+  margin-left: auto;
+}
+
+/* Graded plates: grain and mist overlays driven by the cluster deck */
+.plate-grain,
+.plate-mist {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 200ms var(--ease);
+}
+
+.plate-grain {
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.plate-mist {
+  background: linear-gradient(transparent 20%, var(--veil-2));
+}
+
+/* Refining: one band of light scanning down the plate */
+.scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 36px;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, var(--veil), transparent);
+  animation: scan 2.8s linear infinite;
+}
+
+@keyframes scan {
+  from {
+    transform: translateY(-36px);
+  }
+  to {
+    transform: translateY(400px);
+  }
+}
+
+/* Deck tile (reference canvas): dial, sliders, grade */
+.deck {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 0 18px 8px;
+}
+
+.dial {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.dial .mono-label {
+  white-space: nowrap;
+}
+
+.dial-value {
+  position: absolute;
+  top: 29px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font: 400 14px / 1 var(--font-mono);
+}
+
+.deck-sliders {
+  flex: 1;
+  max-width: 290px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.deck-slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.deck-slider .mono-label {
+  width: 64px;
+}
+
+.deck-slider input {
+  flex: 1;
+  height: 14px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.deck-slider input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 / var(--fill) 100% no-repeat,
+    var(--veil);
+}
+
+.deck-slider input::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 / var(--fill) 100% no-repeat,
+    var(--veil);
+}
+
+.deck-slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.deck-slider input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.deck-slider input:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 999px;
+}
+
+.deck-grade {
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.deck-grade legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+
+.segmented {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border-radius: var(--r-md);
+  background: var(--veil);
+}
+
+.segment {
+  position: relative;
+  cursor: pointer;
+}
+
+.segment input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segment span {
+  display: block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font: 400 14px / 1 var(--font);
+  letter-spacing: -0.02em;
+  color: var(--ink-2);
+  transition:
+    background 160ms var(--ease),
+    color 160ms var(--ease);
+}
+
+.segment input:checked + span {
+  background: var(--veil);
+  color: var(--ink);
+}
+
+.segment input:focus-visible + span {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Thought tile: a beat lifts on hover, its dot lights up */
+.beats li {
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  transition: background 160ms var(--ease);
+}
+
+.beats li:hover {
+  background: var(--veil-3);
+}
+
+.beats li:hover::before {
+  background: var(--accent);
 }
