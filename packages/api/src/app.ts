@@ -6,14 +6,24 @@ import { requestId } from "hono/request-id";
 import { config } from "./config";
 import { seedInlays } from "./data/seed";
 import { logger } from "./logger";
+import { mockLatency } from "./middleware/mockLatency";
+import { rateLimit } from "./middleware/rateLimit";
 import { InMemoryInlayRepository, type InlayRepository } from "./repos/inlayRepository";
 import { healthRoutes } from "./routes/health";
 import { inlayRoutes } from "./routes/inlays";
 import type { AppEnv } from "./types";
+import type { LatencyRange } from "./utils/parseLatencyRange";
 
 export type AppDependencies = {
   inlayRepo?: InlayRepository;
+  /** Simulated delay on data routes. Defaults to MOCK_LATENCY_MS. */
+  latency?: LatencyRange;
+  /** Requests per minute per client IP, or false for no limit. Defaults to the env config. */
+  rateLimitPerMinute?: number | false;
 };
+
+/** Routes that serve mock data, so they get the simulated delay. Health and docs stay fast. */
+const DATA_ROUTES = ["/api/inlays/*"];
 
 /**
  * Builds the Hono app without starting a server, so the same app runs under
@@ -22,6 +32,8 @@ export type AppDependencies = {
  */
 export function createApp({
   inlayRepo = new InMemoryInlayRepository(seedInlays),
+  latency = config.mockLatency,
+  rateLimitPerMinute = config.rateLimit.enabled ? config.rateLimit.perMinute : false,
 }: AppDependencies = {}) {
   const app = new OpenAPIHono<AppEnv>({
     // Invalid requests get the shared error shape instead of Zod's default response.
@@ -55,6 +67,9 @@ export function createApp({
       ms: Math.round(performance.now() - start),
     });
   });
+
+  if (rateLimitPerMinute !== false) app.use("/api/*", rateLimit({ limit: rateLimitPerMinute }));
+  for (const path of DATA_ROUTES) app.use(path, mockLatency(latency));
 
   app.route("/", healthRoutes);
   app.route("/", inlayRoutes(inlayRepo));

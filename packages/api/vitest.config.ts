@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    env: { LOG_LEVEL: "silent" },
+    env: { LOG_LEVEL: "silent", MOCK_LATENCY_MS: "0", RATE_LIMIT_ENABLED: "false" },
     coverage: {
       provider: "v8",
       reporter: ["text", "html"],

@@ -91,3 +91,38 @@ describe("GET /api/inlays/:id", () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe("rate limiting", () => {
+  it("returns 429 with Retry-After once a client IP is over the limit", async () => {
+    const limited = createApp({ rateLimitPerMinute: 2 });
+    const ip = { "x-forwarded-for": "203.0.113.7" };
+    expect((await limited.request("/api/health", { headers: ip })).status).toBe(200);
+    expect((await limited.request("/api/health", { headers: ip })).status).toBe(200);
+    const res = await limited.request("/api/health", { headers: ip });
+    expect(res.status).toBe(429);
+    expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0);
+    const body = ErrorResponseSchema.parse(await res.json());
+    expect(body.error.code).toBe("RATE_LIMITED");
+  });
+
+  it("counts each client IP separately", async () => {
+    const limited = createApp({ rateLimitPerMinute: 1 });
+    await limited.request("/api/health", { headers: { "x-forwarded-for": "203.0.113.7" } });
+    const other = await limited.request("/api/health", {
+      headers: { "x-forwarded-for": "198.51.100.2" },
+    });
+    expect(other.status).toBe(200);
+  });
+});
+
+describe("mock latency", () => {
+  it("delays data routes but not the health check", async () => {
+    const slow = createApp({ latency: { min: 60, max: 60 } });
+    let start = performance.now();
+    await slow.request("/api/inlays/descent");
+    expect(performance.now() - start).toBeGreaterThanOrEqual(55);
+    start = performance.now();
+    await slow.request("/api/health");
+    expect(performance.now() - start).toBeLessThan(55);
+  });
+});

@@ -192,7 +192,7 @@ The OpenAPI spec is generated from the shared Zod schemas, so the docs always ma
 
 The api serves realistic mock data from memory and simulates a slow backend, so the client's loading and error states can be seen:
 
-- **Latency:** each request waits 200 to 800ms.
+- **Latency:** data requests wait 200 to 800ms. The health check and docs respond right away.
 - **Generation:** an image job goes from queued to refining (progress climbs over a few seconds) to done.
 - **Failure demo:** generating on the seeded tile **Chamber: plate 02 (fails once, retry works)** fails the first time with "Generation timed out", showing the Needs You state and Retry button from the design. Retry succeeds. Other generations succeed unless random failures are turned on.
 
@@ -201,7 +201,7 @@ The api serves realistic mock data from memory and simulates a slow backend, so 
 | Variable | Package | Default | Purpose |
 |---|---|---|---|
 | `PORT` | api | `3000` | Port the api listens on |
-| `MOCK_LATENCY_MS` | api | `200-800` | Simulated delay range per request. `0` turns it off |
+| `MOCK_LATENCY_MS` | api | `200-800` | Simulated delay on data requests: a range (`200-800`), a fixed delay (`300`) or `0` for none |
 | `MOCK_FAILURE_RATE` | api | `0` | Share of generation jobs that fail at random, e.g. `0.15`. Off by default; the seeded failure demo works either way |
 | `RATE_LIMIT_ENABLED` | api | `true` | Turns rate limiting off for tests |
 | `CORS_ORIGINS` | api | `http://localhost:5173` | Comma-separated origins allowed to call the api |
@@ -227,12 +227,12 @@ A failed generation is not an HTTP error: the job reports `status: "failed"` wit
 
 ## Rate Limiting
 
-The api limits requests per client IP with `hono-rate-limiter`. Behind Vercel's proxy, the client IP is read from the `x-forwarded-for` header, so users don't share one limit.
+The api limits requests per client IP with a small fixed-window limiter in [`middleware/rateLimit.ts`](packages/api/src/middleware/rateLimit.ts) (`hono-rate-limiter` doesn't support Hono 5 yet). Behind Vercel's proxy, the client IP is read from the `x-forwarded-for` header, so users don't share one limit.
 
 - **General:** 100 requests per minute.
 - **Image generation** (`POST /api/tiles/:id/generate`): 10 per minute, since generation is an expensive call.
 
-Over the limit, the api returns `429 Too Many Requests` with a `Retry-After` header, and the client shows a message instead of failing silently.
+Over the limit, the api returns `429 Too Many Requests` with a `Retry-After` header, and the client shows a message instead of failing silently. Allowed responses include a `RateLimit-Remaining` header.
 
 For this first version, the counters are kept in memory, so on Vercel each function instance counts separately. A shared store (e.g. Redis) or Vercel's firewall rate limiting would make the limit global.
 
