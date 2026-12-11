@@ -23,7 +23,7 @@ export default defineConfig([
     extends: [reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
   },
   {
-    files: ["packages/{api,e2e,shared}/**/*.ts", "*.js"],
+    files: ["packages/{api,e2e,shared}/**/*.ts", "*.js", "api/**/*.js"],
     languageOptions: { globals: globals.node },
   },
   // Last, so Prettier owns formatting and ESLint only checks code quality.

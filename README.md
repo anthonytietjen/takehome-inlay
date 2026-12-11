@@ -38,6 +38,8 @@ The design handoff describes a full product. With a 1 to 3 hour budget, this fir
 
 ```
 inlay/
+├── api/
+│   └── index.js           # Vercel Function: runs the api for /api/*
 ├── packages/              # npm workspaces, as defined in package.json
 │   ├── api/               # TypeScript API: Hono framework, Scalar docs,
 │   │   │                  #   Pino logging, in-memory mock data
@@ -58,10 +60,11 @@ inlay/
 │   │                      #   client and api
 │   └── shared/            # Zod schemas, types and endpoint contract
 │                          #   shared by client and api
-└── specs/
-    ├── inlay-spec.md      # design spec, converted from the design handoff
-    ├── tech-spec.md       # technical decisions
-    └── design-assets/     # images from the design handoff
+├── specs/
+│   ├── inlay-spec.md      # design spec, converted from the design handoff
+│   ├── tech-spec.md       # technical decisions
+│   └── design-assets/     # images from the design handoff
+└── vercel.json            # Vercel build, output and rewrite settings
 ```
 
 ## Architecture
@@ -173,8 +176,8 @@ npm run test:coverage
 
 The OpenAPI spec is generated from the shared Zod schemas, so the docs always match the code.
 
-- Interactive docs (Scalar): http://localhost:3000/docs
-- OpenAPI spec (JSON): http://localhost:3000/openapi.json
+- Interactive docs (Scalar): http://localhost:3000/api/docs
+- OpenAPI spec (JSON): http://localhost:3000/api/openapi.json
 
 ## Mock Backend Behavior
 
@@ -194,7 +197,7 @@ The api serves realistic mock data from memory and simulates a slow backend, so 
 | `RATE_LIMIT_ENABLED` | api | `true` | Turns rate limiting off for tests |
 | `CORS_ORIGINS` | api | `http://localhost:5173` | Comma-separated origins allowed to call the api |
 | `LOG_LEVEL` | api | `info` | Pino log level (`silent` in unit tests) |
-| `VITE_API_URL` | client | `http://localhost:3000` | Where the client sends api requests. Empty means same origin |
+| `VITE_API_URL` | client | `http://localhost:3000` | Where the client sends api requests. Production builds set it empty in [`.env.production`](packages/client/.env.production), so they call the same origin |
 
 Unit and E2E tests set latency to `0` and turn rate limiting off, and use the seeded tile to test failure and retry, so results are predictable.
 
@@ -232,6 +235,16 @@ Extras from the brief's "Standing Out" list (update as built):
 - **Optimistic updates with rollback:** tile edits show immediately and roll back if the api call fails.
 - **Keyboard-first navigation:** ⌘K opens search, Escape closes menus.
 
+## Deployment
+
+The client and api deploy together as **one Vercel project**, so they share a domain and production needs no CORS. All settings live in [`vercel.json`](vercel.json), not the Vercel dashboard:
+
+- **Build:** `npm run build` builds all packages. The client's static files come from `packages/client/dist`.
+- **API:** [`api/index.js`](api/index.js) is a Vercel Function that runs the bundled Hono app. A rewrite sends all `/api/*` requests to it, including `/api/docs`.
+- **Client:** production builds call the api on the same origin (`/api/...`).
+
+To deploy, import the GitHub repo in Vercel and keep the default settings; `vercel.json` overrides them. Pushes to `main` deploy to production, and other branches get preview URLs.
+
 ## Decisions Made
  - **REST API**. Alternatives include GraphQL, tRPC and gRPC.
  - **React with Vite**. Alternatives include Next.js and Astro.
@@ -252,7 +265,7 @@ Extras from the brief's "Standing Out" list (update as built):
  - **API security headers** with Hono `secureHeaders()`
  - **Global rate limiting:** move the counters from memory to a shared store (e.g. Redis) or Vercel's firewall rate limiting, so limits hold across Vercel instances
  - **Content Security Policy and security headers** on the client (set in `vercel.json`): CSP limits where scripts, styles and images can load from, plus HSTS, `X-Content-Type-Options`, `Referrer-Policy` and frame protection
- - **Set `CORS_ORIGINS`** to the live client's domain in deployed environments (the api already reads it)
+ - **Set `CORS_ORIGINS`** if the client and api ever deploy to separate domains (the api already reads it; today they share one domain)
  - **CI/CD pipeline** (e.g. GitHub Actions) running E2E tests on pull requests, along with lint, type check and unit tests, since local git hooks can be skipped
  - **Zustand** for client UI state (camera, selection) if it grows beyond local React hooks. Alternatives include Context API and Jotai.
  - **Storybook** for browsing tile states in isolation as the component library grows
