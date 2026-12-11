@@ -2,13 +2,15 @@ import type { Tile } from "@inlay/shared";
 import type { CSSProperties } from "react";
 import { useGeneration } from "../hooks/useGeneration";
 import { STATUS_LABELS } from "../utils/tileLabels";
+import { TileStatus } from "./TileStatus";
 
 type ImageTileData = Extract<Tile, { kind: "image" }>;
 
 /**
- * An image tile, full-bleed like the design: title and status pill over the image.
- * "Make it" starts a generation; the tile follows the job live:
- * Queued, Refining with %, then Resting with the image, or Needs You with Retry.
+ * An image tile (spec 02 and 03): header with title and status, the image plate,
+ * and a mono footer. Vary (or Make it, before the first image) starts a generation,
+ * and the tile follows the job live: Queued, Refining with %, then Resting with the
+ * image, or Needs You with the cause and Retry.
  */
 export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSProperties }) {
   const { job, error, isStarting, generate } = useGeneration(tile.id);
@@ -16,17 +18,14 @@ export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSPro
   const failure = error?.message ?? (job?.status === "failed" ? job.error : undefined);
   const running =
     !failure && (isStarting || job?.status === "queued" || job?.status === "refining");
+  const refining = !failure && job?.status === "refining" ? job.progress : null;
   const imageUrl = job?.status === "done" ? job.imageUrl : tile.content.imageUrl;
-
-  let pill = "Resting";
-  if (failure) pill = "Needs you";
-  else if (job?.status === "refining") pill = `Refining ${job.progress}%`;
-  else if (running) pill = "Queued";
-  else if (!job) pill = STATUS_LABELS[tile.status];
+  const floating = tile.clusterId === null;
 
   const classes = [
     "tile",
-    "tile-image-kind",
+    "image-tile",
+    floating && "image-tile-floating",
     failure && "tile-needs-you",
     job?.status === "done" && "tile-locked",
   ];
@@ -35,62 +34,81 @@ export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSPro
     <article
       className={classes.filter(Boolean).join(" ")}
       aria-label={tile.title}
+      aria-roledescription="Image tile"
       style={style}
       // Replays the lock flash for each finished job.
       key={job?.status === "done" ? job.id : undefined}
     >
-      <div className={running ? "tile-media tile-media-pending" : "tile-media"}>
+      <header className="tile-head">
+        <h3 className="tile-title">{tile.title}</h3>
+        {failure ? (
+          <TileStatus label="Needs you" tone="signal" />
+        ) : refining !== null ? (
+          <TileStatus label="Refining" tone="accent" pulse />
+        ) : running ? (
+          <TileStatus label="Queued" tone="ink" pulse />
+        ) : (
+          <TileStatus label={job ? "Resting" : STATUS_LABELS[tile.status]} />
+        )}
+      </header>
+
+      <div className={running ? "plate plate-pending" : "plate"}>
         {imageUrl && (
           <img
             src={imageUrl}
             alt={tile.content.prompt}
             style={
-              job?.status === "refining"
-                ? { filter: `blur(${Math.round((100 - job.progress) / 8)}px)` }
+              refining !== null
+                ? { filter: `blur(${Math.round((100 - refining) / 8)}px)` }
                 : undefined
             }
           />
         )}
         {!imageUrl && !running && !failure && (
-          <span className="data muted">{tile.content.aspectRatio}</span>
+          <span className="mono-label muted">{tile.content.aspectRatio}</span>
+        )}
+        {imageUrl && <span className="plate-scrim" aria-hidden />}
+
+        {refining !== null && (
+          <div className="plate-progress">
+            <span
+              className="progress"
+              role="progressbar"
+              aria-label="Generation progress"
+              aria-valuenow={refining}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <span style={{ width: `${refining}%` }} />
+            </span>
+            <span className="mono-label accent">Refining {refining}%</span>
+          </div>
+        )}
+
+        {failure && (
+          <div className="plate-failure">
+            <p className="caption">{failure}</p>
+            <button type="button" className="chip-button chip-button-primary" onClick={generate}>
+              Retry
+            </button>
+          </div>
         )}
       </div>
 
-      <span className="label tile-kind">Image</span>
-
-      {failure ? (
-        <div className="tile-failure">
-          <p className="body">{failure}</p>
-          <button type="button" className="button button-small" onClick={generate}>
-            Retry
+      <footer className="tile-foot image-foot">
+        <span className="mono-label muted">
+          {failure
+            ? "Prompt & variation key kept"
+            : floating
+              ? "Floating: not joined"
+              : `${tile.content.aspectRatio} · Variation key ${tile.content.variationKey}`}
+        </span>
+        {!running && !failure && (
+          <button type="button" className="chip-button" onClick={generate}>
+            {imageUrl ? "Vary" : "Make it"}
           </button>
-          <p className="label">Prompt & variation key kept</p>
-        </div>
-      ) : (
-        !running && (
-          <button type="button" className="button button-small tile-action" onClick={generate}>
-            Make it
-          </button>
-        )
-      )}
-
-      <footer className="tile-overlay">
-        <h3 className="tile-title">{tile.title}</h3>
-        <span className={failure ? "pill pill-signal" : "pill"}>{pill}</span>
+        )}
       </footer>
-
-      {job?.status === "refining" && !failure && (
-        <div
-          className="tile-progress"
-          role="progressbar"
-          aria-label="Generation progress"
-          aria-valuenow={job.progress}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <div style={{ width: `${job.progress}%` }} />
-        </div>
-      )}
     </article>
   );
 }

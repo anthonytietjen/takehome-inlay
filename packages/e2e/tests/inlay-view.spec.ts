@@ -9,14 +9,14 @@ test.describe("inlay view", () => {
     await expect(page.getByRole("group", { name: "Act I: The Descent" })).toBeVisible();
 
     for (const [title, kind] of [
-      ["Act I: Beats", "Thought"],
-      ["EXT. Shaft Mouth: Dusk", "Image"],
-      ["Sodium & stone", "Mood"],
-      ["Cluster Deck: Act I grade", "Deck"],
+      ["Act I: Beats", "Thought tile"],
+      ["EXT. Shaft Mouth: Dusk", "Image tile"],
+      ["Sodium & stone", "Mood tile"],
+      ["Cluster Deck: Act I grade", "Deck tile"],
     ]) {
       const tile = page.getByRole("article", { name: title });
       await expect(tile).toBeVisible();
-      await expect(tile.getByText(kind, { exact: true })).toBeVisible();
+      await expect(tile).toHaveAttribute("aria-roledescription", kind);
     }
   });
 

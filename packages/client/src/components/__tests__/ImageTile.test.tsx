@@ -36,18 +36,20 @@ function mockJob(polls: GenerationJob[], onPost?: (body: unknown) => void) {
 }
 
 describe("ImageTile", () => {
-  it("shows the image full-bleed with its title, status and Make it", () => {
+  it("shows the image plate with its title, status and Vary", () => {
     renderWithQuery(<ImageTile tile={tile("t-image")} />);
     expect(screen.getByRole("img", { name: "a wide shot" })).toHaveAttribute("src", "/shot.png");
     expect(screen.getByRole("heading", { name: "Wide shot" })).toBeInTheDocument();
     expect(screen.getByText("Refining")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Make it" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Vary" })).toBeInTheDocument();
   });
 
-  it("shows the aspect ratio while there is no image yet", () => {
+  it("offers Make it and shows the aspect ratio while there is no image yet", () => {
     renderWithQuery(<ImageTile tile={tile("t-floating")} />);
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.getByText("1:1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Make it" })).toBeInTheDocument();
+    expect(screen.getByText("Floating: not joined")).toBeInTheDocument();
   });
 
   it("follows a job through refining to resting with the new image", async () => {
@@ -56,7 +58,7 @@ describe("ImageTile", () => {
       job({ status: "done", progress: 100, imageUrl: "/new.png" }),
     ]);
     renderWithQuery(<ImageTile tile={tile("t-image")} />);
-    await userEvent.click(screen.getByRole("button", { name: "Make it" }));
+    await userEvent.click(screen.getByRole("button", { name: "Vary" }));
 
     expect(await screen.findByText("Refining 40%")).toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
@@ -73,9 +75,9 @@ describe("ImageTile", () => {
       (b) => bodies.push(b),
     );
     renderWithQuery(<ImageTile tile={tile("t-image")} />);
-    await userEvent.click(screen.getByRole("button", { name: "Make it" }));
+    await userEvent.click(screen.getByRole("button", { name: "Vary" }));
 
-    expect(await screen.findByText("Needs you")).toHaveClass("pill-signal");
+    expect(await screen.findByText("Needs you")).toHaveClass("tag-signal");
     expect(screen.getByText("Generation timed out")).toBeInTheDocument();
     expect(screen.getByText("Prompt & variation key kept")).toBeInTheDocument();
 
@@ -97,7 +99,7 @@ describe("ImageTile", () => {
       ),
     );
     renderWithQuery(<ImageTile tile={tile("t-image")} />);
-    await userEvent.click(screen.getByRole("button", { name: "Make it" }));
+    await userEvent.click(screen.getByRole("button", { name: "Vary" }));
 
     expect(await screen.findByText("Too many requests. Try again in 42s.")).toBeInTheDocument();
     expect(screen.getByText("Needs you")).toBeInTheDocument();

@@ -11,15 +11,15 @@ test.describe("generating an image tile", () => {
     const tile = page.getByRole("article", { name: "EXT. Shaft Mouth: Dusk" });
     await expect(tile.getByRole("img")).toBeVisible();
 
-    await tile.getByRole("button", { name: "Make it" }).click();
-    await expect(tile.getByText(/^(Queued|Refining \d+%)$/)).toBeVisible();
-    await expect(tile.getByText(/^Refining \d+%$/)).toBeVisible({ timeout: JOB_TIMEOUT });
+    await tile.getByRole("button", { name: "Vary" }).click();
+    await expect(tile.getByText(/^(Queued|Refining \d+%)$/).first()).toBeVisible();
+    await expect(tile.getByText(/^Refining \d+%$/).first()).toBeVisible({ timeout: JOB_TIMEOUT });
     await expect(tile.getByRole("progressbar")).toBeVisible();
 
     await expect(tile.getByText("Resting", { exact: true })).toBeVisible({ timeout: JOB_TIMEOUT });
     await expect(tile.getByRole("progressbar")).toHaveCount(0);
     await expect(tile.getByRole("img")).toBeVisible();
-    await expect(tile.getByRole("button", { name: "Make it" })).toBeVisible();
+    await expect(tile.getByRole("button", { name: "Vary" })).toBeVisible();
   });
 
   test("the Chamber tile fails once with Needs You, and Retry delivers the image", async ({
@@ -59,7 +59,7 @@ test.describe("generating an image tile", () => {
     );
     await page.goto("/");
     const tile = page.getByRole("article", { name: "Helmet lamp: CU" });
-    await tile.getByRole("button", { name: "Make it" }).click();
+    await tile.getByRole("button", { name: "Vary" }).click();
 
     await expect(tile.getByText("Needs you", { exact: true })).toBeVisible();
     await expect(tile).toContainText("Too many requests. Try again in 42s.");

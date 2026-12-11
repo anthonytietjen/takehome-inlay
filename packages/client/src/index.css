@@ -1,4 +1,7 @@
-/* Design tokens from specs/inlay-spec.md (01. Foundations) */
+/*
+ * Design tokens, verbatim from specs/inlay-spec.md (01. Foundations).
+ * Nothing in the build may use a value that is not listed here.
+ */
 :root {
   --void: #010004;
   --obs: #0a0a0d;
@@ -6,19 +9,28 @@
   --s2: #323135;
   --veil: rgba(255, 255, 255, 0.1);
   --veil-2: rgba(255, 255, 255, 0.22);
+  --veil-3: rgba(255, 255, 255, 0.06);
   --ink: #ffffff;
   --ink-2: #a8a8a8;
   --accent: #9184d9;
   --signal: #e8a33d;
-  --font: "Geist", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --divider: rgba(255, 255, 255, 0.09);
+  --font: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --r-sm: 8px;
+  --r-md: 12px;
+  --overlay-shadow: 0 24px 64px -24px rgba(0, 0, 0, 0.8);
 }
 
 * {
   box-sizing: border-box;
 }
 
-html,
+html {
+  background: var(--void);
+}
+
 body {
   margin: 0;
   min-height: 100%;
@@ -29,52 +41,31 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.app {
-  min-height: 100vh;
-  display: grid;
-  grid-template-rows: auto 1fr;
-}
-
-.state {
-  margin: auto;
-  align-self: center;
-  justify-self: center;
-}
-
-.card {
-  width: min(100%, 440px);
-  padding: 32px;
-  border-radius: 12px;
-  background: var(--s1);
-  display: grid;
-  gap: 16px;
-}
-
-.label,
-.pill {
+h1,
+h3,
+p {
   margin: 0;
+  font-weight: 400;
+}
+
+/* Type scale (spec 01). Weights 400 and 500 only. */
+.body {
+  font: 400 16px / 1.4 var(--font);
+  letter-spacing: -0.02em;
+}
+
+.caption {
+  font: 400 14px / 1.4 var(--font);
+  letter-spacing: -0.02em;
+}
+
+.mono-label {
   font: 500 12px / 1.2 var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--ink-2);
 }
 
-.title {
-  margin: 0;
-  font-size: 48px;
-  font-weight: 400;
-  line-height: 1;
-  letter-spacing: -0.05em;
-}
-
-.body {
-  margin: 0;
-  font-size: 16px;
-  line-height: 1.4;
-}
-
-.data {
-  margin: 0;
+.mono-data {
   font: 400 14px / 1.4 var(--font-mono);
   letter-spacing: 0;
 }
@@ -83,11 +74,16 @@ body {
   color: var(--ink-2);
 }
 
+.accent {
+  color: var(--accent);
+}
+
+/* Buttons (spec 01 component contract) */
 .button {
   height: 46px;
   padding: 0 18px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   background: var(--ink);
   color: var(--void);
   font: 500 14px / 1 var(--font);
@@ -101,170 +97,429 @@ body {
   cursor: progress;
 }
 
-.button:focus-visible {
+/* Small capsule actions inside tiles (Vary, Upscale, Fork in the reference canvas) */
+.chip-button {
+  flex: none;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--veil);
+  color: var(--ink);
+  font: 400 14px / 2.1 var(--font);
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  transition: background 160ms var(--ease);
+}
+
+.chip-button:hover {
+  background: var(--veil-2);
+}
+
+.chip-button-primary {
+  background: var(--ink);
+  color: var(--void);
+}
+
+.chip-button-primary:hover {
+  background: var(--ink);
+}
+
+.button:focus-visible,
+.chip-button:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: 2px;
 }
 
-.pill {
-  justify-self: start;
-  height: 32px;
-  padding: 0 14px;
+/* Status: a plain mono label at rest, a pill on --veil when it needs attention */
+.status {
+  flex: none;
+  font: 500 12px / 1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.tag {
+  flex: none;
   display: inline-flex;
   align-items: center;
-  border-radius: 8px;
+  gap: 4px;
+  padding: 0 9px;
+  border-radius: 999px;
   background: var(--veil);
+  font: 500 12px / 1.9 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tag-ink {
   color: var(--ink);
 }
 
-.pill-signal {
+.tag-rest {
+  color: var(--ink-2);
+}
+
+.tag-accent {
+  color: var(--accent);
+}
+
+.tag-signal {
   color: var(--signal);
 }
 
-.topbar {
-  display: flex;
-  align-items: baseline;
+.tag-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* Page states */
+.state {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+}
+
+.dialog {
+  width: min(100% - 48px, 440px);
+  padding: 32px;
+  border-radius: var(--r-md);
+  background: var(--s1);
+  box-shadow: var(--overlay-shadow);
+  display: grid;
+  justify-items: start;
   gap: 16px;
-  padding: 16px 24px;
-  border-bottom: 1px solid var(--veil);
 }
 
-.topbar-title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 500;
+/* App chrome (spec 03): floating panels over the canvas */
+.chrome {
+  position: fixed;
+  z-index: 10;
+  top: 22px;
+  left: 24px;
+  right: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
 }
 
-.canvas-scroll {
+.chrome-panel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--s1);
+  pointer-events: auto;
+}
+
+.chrome-wordmark,
+.chrome-name {
+  font: 400 14px / 1 var(--font);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.chrome-name {
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chrome-divider {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  background: var(--ink);
+}
+
+.capsule {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 8px;
+  border-radius: 999px;
+  background: var(--veil);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.capsule-ring {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    transparent 0 calc(50% - 1.2px),
+    var(--ink-2) calc(50% - 1.2px) 50%,
+    transparent 50%
+  );
+}
+
+/* Canvas ground: dot grid on obsidian, with the design's soft light and vignette */
+.canvas-viewport {
+  position: fixed;
+  inset: 0;
   overflow: auto;
+  background-color: var(--obs);
+  background-image: radial-gradient(circle at 1px 1px, var(--veil-2) 1px, transparent 0);
+  background-size: 30px 30px;
+  background-attachment: local;
+}
+
+.canvas-viewport::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 46% at 20% 24%, var(--veil-3), transparent 70%),
+    radial-gradient(120% 92% at 50% 46%, transparent 42%, rgba(3, 4, 8, 0.78) 100%);
 }
 
 .canvas {
   position: relative;
 }
 
+/* Cluster: one step up the ramp, no border */
 .cluster {
   position: absolute;
-  border: 1px solid var(--veil-2);
-  border-radius: 12px;
+  border-radius: var(--r-md);
+  background: var(--s1);
+  padding: 24px;
+}
+
+.cluster-label {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 10px;
+  border-radius: var(--r-md);
+  background: var(--s1);
 }
 
 .cluster-name {
-  position: absolute;
-  top: -22px;
-  left: 0;
+  font: 400 14px / 1 var(--font);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
+.grip {
+  display: grid;
+  grid-template-columns: 2px 2px;
+  gap: 3px;
+}
+
+.grip span {
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--ink-2);
+}
+
+/* Tile chassis (spec 02): --s2, radius 12, a 34px header with title and status */
 .tile {
   position: absolute;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
   overflow: hidden;
-  border-radius: 8px;
-  background: var(--s1);
+  border-radius: var(--r-md);
+  background: var(--s2);
 }
 
-.tile-header {
+.tile-head {
+  flex: none;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-}
-
-.tile-header .pill {
-  height: 24px;
-  padding: 0 8px;
-  font-size: 11px;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
 }
 
 .tile-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 500;
+  flex: 1;
+  min-width: 0;
+  font: 400 14px / 1 var(--font);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.tile-beats {
+.tile-body {
+  flex: 1;
+  min-height: 0;
+  padding: 12px;
+}
+
+.tile-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Thought tile: beats with small dots */
+.thought {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.beats {
   margin: 0;
-  padding-left: 18px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.beats li {
+  display: flex;
+  gap: 8px;
+  font: 400 14px / 1.45 var(--font);
+  letter-spacing: -0.02em;
+}
+
+.beats li::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--ink-2);
+}
+
+.thought .tile-foot {
+  margin-top: auto;
+}
+
+/* Mood tile: two plates, a stack of two, and the overflow count */
+.mood {
   display: grid;
+  grid-template-columns: 1fr 1fr 46px;
   gap: 4px;
-  font-size: 13px;
-  line-height: 1.35;
+}
+
+.pin {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  border-radius: var(--r-sm);
+  background: var(--veil);
+}
+
+.mood-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+
+.mood-stack .pin {
+  flex: 1;
+}
+
+.mood-more {
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: 26px;
+  border-radius: var(--r-sm);
+  background: var(--veil);
   color: var(--ink-2);
 }
 
-.tile-deck {
+/* Deck tile */
+.deck {
   margin: 0;
   display: flex;
+  align-items: center;
   gap: 24px;
+  padding: 0 18px;
 }
 
-.tile-deck dd {
+.deck dd {
   margin: 4px 0 0;
 }
 
-.button-small {
-  height: 32px;
-  padding: 0 12px;
-  font-size: 13px;
-}
-
-/* Mood tile: pinned references in a row */
-.tile-pins {
+/* Image tile: the plate bleeds to the tile's edges, with a scrim where it meets the footer */
+.plate {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-}
-
-.tile-pins img,
-.tile-pins span {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 4px;
-  background: var(--s2);
-}
-
-/* Image tile: full-bleed, with title and pill over the image (from the promo reel) */
-.tile-image-kind {
-  padding: 0;
-  box-shadow: inset 0 0 0 1px transparent;
-}
-
-.tile-media {
-  position: absolute;
-  inset: 0;
-  display: grid;
   place-items: center;
   overflow: hidden;
-  background: var(--s2);
+  background: var(--s1);
 }
 
-.tile-media img {
+.plate img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: filter 300ms ease-out;
+  transition: filter 300ms var(--ease);
 }
 
-/* Queued: frosted skeleton with one specular beam sweeping every 1.7s */
-.tile-media-pending::after {
+.plate-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(rgba(1, 0, 4, 0) 55%, rgba(1, 0, 4, 0.6) 80%, var(--void) 100%);
+}
+
+/* A floating tile's plate sits inset with its own corners */
+.image-tile-floating .plate {
+  margin: 0 12px;
+  border-radius: var(--r-sm);
+}
+
+.image-foot {
+  justify-content: space-between;
+  min-height: 46px;
+  padding: 0 12px;
+}
+
+.image-foot .mono-label {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Queued: frosted skeleton with one specular beam sweeping across, once per 1.7s */
+.plate-pending::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    100deg,
-    transparent 30%,
-    rgba(255, 255, 255, 0.12) 50%,
-    transparent 70%
-  );
-  animation: beam 1.7s ease-in-out infinite;
+  background: linear-gradient(90deg, transparent, var(--veil-2), transparent);
+  animation: sheen 1.7s linear infinite;
 }
 
-@keyframes beam {
+@keyframes sheen {
   from {
     transform: translateX(-100%);
   }
@@ -273,52 +528,28 @@ body {
   }
 }
 
-.tile-kind {
+/* Refining: a small bar and the percentage, bottom left on the plate */
+.plate-progress {
   position: absolute;
-  top: 12px;
-  left: 12px;
-}
-
-.tile-action {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-}
-
-.tile-overlay {
-  position: absolute;
-  inset: auto 0 0;
+  left: 10px;
+  bottom: 9px;
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 24px 12px 12px;
-  background: linear-gradient(transparent, rgba(1, 0, 4, 0.85));
 }
 
-.tile-overlay .tile-title {
-  font-size: 14px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tile-overlay .pill {
-  flex-shrink: 0;
-  height: 24px;
-  padding: 0 8px;
-  font-size: 11px;
-}
-
-.tile-progress {
-  position: absolute;
-  inset: auto 0 0;
+.progress {
+  width: 76px;
   height: 3px;
-  background: var(--veil);
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  background: var(--ink-2);
 }
 
-.tile-progress div {
+.progress span {
+  display: block;
   height: 100%;
+  border-radius: var(--r-sm);
   background: var(--accent);
   transition: width 400ms linear;
 }
@@ -328,19 +559,15 @@ body {
   box-shadow: inset 0 0 0 1px var(--signal);
 }
 
-.tile-failure {
+.plate-failure {
   position: absolute;
-  inset: 0 0 48px;
+  inset: 0;
   display: grid;
   align-content: center;
   justify-items: start;
-  gap: 8px;
-  padding: 12px;
-  background: rgba(1, 0, 4, 0.7);
-}
-
-.tile-failure .body {
-  font-size: 14px;
+  gap: 12px;
+  padding: 16px;
+  background: rgba(1, 0, 4, 0.72);
 }
 
 /* Locked: the rim flashes white once for 160ms */
@@ -351,5 +578,14 @@ body {
 @keyframes lock-flash {
   from {
     box-shadow: inset 0 0 0 2px var(--ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
