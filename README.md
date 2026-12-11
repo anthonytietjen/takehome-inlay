@@ -47,7 +47,9 @@ inlay/
 │   │       ├── app.ts     # Hono routes and middleware, shared by the
 │   │       │              #   local server, tests and Vercel
 │   │       ├── server.ts  # local Node entry point
-│   │       ├── routes/
+│   │       ├── routes/    # one file per resource
+│   │       ├── repos/     # data access (in-memory for now)
+│   │       ├── data/      # seed data: the design's Descent scene
 │   │       └── utils/     # pure, unit-tested helpers
 │   │                      #   (tests in __tests__/)
 │   ├── client/            # React frontend: Vite, TanStack Query,
@@ -153,7 +155,12 @@ npx playwright install chrome
 
 # Run Playwright end-to-end tests
 npm run test:e2e
+
+# Run them against a deployed site instead (no local servers needed)
+E2E_BASE_URL=https://inlayatietjen.vercel.app npm run test:e2e
 ```
+
+Vercel preview URLs may be protected by Vercel Authentication. To test one, set `VERCEL_AUTOMATION_BYPASS_SECRET` to the project's Protection Bypass for Automation secret.
 
 ## Git Hooks
 

@@ -1,6 +1,7 @@
-import { ErrorResponseSchema, HealthResponseSchema } from "@inlay/shared";
+import { ErrorResponseSchema, HealthResponseSchema, InlayDetailSchema } from "@inlay/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../app";
+import { InMemoryInlayRepository } from "../repos/inlayRepository";
 
 const app = createApp();
 
@@ -41,11 +42,52 @@ describe("API docs", () => {
     expect(res.status).toBe(200);
     const spec = (await res.json()) as { paths: Record<string, unknown> };
     expect(spec.paths).toHaveProperty("/api/health");
+    expect(spec.paths).toHaveProperty(["/api/inlays/{id}"]);
   });
 
   it("serves the Scalar docs page", async () => {
     const res = await app.request("/api/docs");
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toContain("text/html");
+  });
+});
+
+describe("GET /api/inlays/:id", () => {
+  it("returns the inlay with its clusters and tiles", async () => {
+    const res = await app.request("/api/inlays/descent");
+    expect(res.status).toBe(200);
+    const body = InlayDetailSchema.parse(await res.json());
+    expect(body.inlay.name).toBe("Descent: concept board");
+    expect(body.clusters.map((c) => c.name)).toContain("Act I: The Descent");
+    expect(body.tiles.map((t) => t.kind).sort()).toEqual(
+      expect.arrayContaining(["deck", "image", "mood", "thought"]),
+    );
+  });
+
+  it("includes the seeded failure demo tile", async () => {
+    const res = await app.request("/api/inlays/descent");
+    const body = InlayDetailSchema.parse(await res.json());
+    expect(body.tiles.map((t) => t.title)).toContain("Chamber: plate 02 (fails once, retry works)");
+  });
+
+  it("returns 404 in the shared error shape for an unknown inlay", async () => {
+    const res = await app.request("/api/inlays/nope");
+    expect(res.status).toBe(404);
+    const body = ErrorResponseSchema.parse(await res.json());
+    expect(body.error.code).toBe("NOT_FOUND");
+  });
+
+  it("returns 400 with field details for an invalid id", async () => {
+    const res = await app.request("/api/inlays/Not_A_Slug");
+    expect(res.status).toBe(400);
+    const body = ErrorResponseSchema.parse(await res.json());
+    expect(body.error.code).toBe("VALIDATION_ERROR");
+    expect(body.error.details).toBeTruthy();
+  });
+
+  it("reads from the repository it is given", async () => {
+    const empty = createApp({ inlayRepo: new InMemoryInlayRepository([]) });
+    const res = await empty.request("/api/inlays/descent");
+    expect(res.status).toBe(404);
   });
 });

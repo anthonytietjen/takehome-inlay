@@ -1,12 +1,18 @@
-import type { z } from "zod";
+import { z } from "zod";
+import { IdSchema, InlayDetailSchema } from "./domain";
 import { HealthResponseSchema } from "./schemas";
 
 export type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE";
 
-/** One api endpoint: where it lives and what it returns. Used by both client and api. */
-export type Endpoint<TResponse extends z.ZodType = z.ZodType> = {
+/** One api endpoint: where it lives, its path params and what it returns. Used by client and api. */
+export type Endpoint<
+  TResponse extends z.ZodType = z.ZodType,
+  TParams extends z.ZodType | undefined = z.ZodType | undefined,
+> = {
   method: HttpMethod;
+  /** Express-style path, e.g. "/api/inlays/:id". */
   path: string;
+  params?: TParams;
   response: TResponse;
 };
 
@@ -16,5 +22,11 @@ export const endpoints = {
     method: "GET",
     path: "/api/health",
     response: HealthResponseSchema,
+  },
+  getInlay: {
+    method: "GET",
+    path: "/api/inlays/:id",
+    params: z.object({ id: IdSchema }),
+    response: InlayDetailSchema,
   },
 } as const satisfies Record<string, Endpoint>;
