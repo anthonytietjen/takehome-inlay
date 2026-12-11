@@ -1,19 +1,28 @@
 import type { Tile } from "@inlay/shared";
 import type { CSSProperties } from "react";
+import { useClusterGrade } from "../hooks/useClusterGrade";
 import { useGeneration } from "../hooks/useGeneration";
+import { gradeFilter, gradeOverlays } from "../utils/grade";
 import { STATUS_LABELS } from "../utils/tileLabels";
 import { TileStatus } from "./TileStatus";
 
 type ImageTileData = Extract<Tile, { kind: "image" }>;
 
+/** Tiles at least this tall get the full anatomy: prompt, chips and actions. */
+const LARGE_TILE_HEIGHT = 300;
+/** Style chips shown before the "+N" overflow count. */
+const VISIBLE_CHIPS = 2;
+
 /**
  * An image tile (spec 02 and 03): header with title and status, the image plate,
- * and a mono footer. Vary (or Make it, before the first image) starts a generation,
+ * and its controls. Vary (or Make it, before the first image) starts a generation,
  * and the tile follows the job live: Queued, Refining with %, then Resting with the
- * image, or Needs You with the cause and Retry.
+ * image, or Needs You with the cause and Retry. Plates in a cluster take the
+ * cluster deck's live grade.
  */
 export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSProperties }) {
   const { job, error, isStarting, generate } = useGeneration(tile.id);
+  const { settings: grade } = useClusterGrade(tile.clusterId);
 
   const failure = error?.message ?? (job?.status === "failed" ? job.error : undefined);
   const running =
@@ -21,6 +30,20 @@ export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSPro
   const refining = !failure && job?.status === "refining" ? job.progress : null;
   const imageUrl = job?.status === "done" ? job.imageUrl : tile.content.imageUrl;
   const floating = tile.clusterId === null;
+  const large = tile.h >= LARGE_TILE_HEIGHT;
+  const { aspectRatio, variationKey, prompt, chips } = tile.content;
+
+  const filters = [
+    grade && gradeFilter(grade),
+    refining !== null && `blur(${Math.round((100 - refining) / 8)}px)`,
+  ].filter(Boolean);
+  const overlays = grade && gradeOverlays(grade);
+
+  const action = !running && !failure && (
+    <button type="button" className="chip-button" onClick={generate}>
+      {imageUrl ? "Vary" : "Make it"}
+    </button>
+  );
 
   const classes = [
     "tile",
@@ -52,37 +75,43 @@ export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSPro
         )}
       </header>
 
-      <div className={running ? "plate plate-pending" : "plate"}>
+      <div className={running ? "plate plate-pending" : "plate"} data-testid="plate">
         {imageUrl && (
           <img
             src={imageUrl}
-            alt={tile.content.prompt}
-            style={
-              refining !== null
-                ? { filter: `blur(${Math.round((100 - refining) / 8)}px)` }
-                : undefined
-            }
+            alt={prompt}
+            data-testid="plate-image"
+            style={filters.length ? { filter: filters.join(" ") } : undefined}
           />
         )}
+        {imageUrl && overlays && (
+          <>
+            <span className="plate-grain" style={{ opacity: overlays.grain }} aria-hidden />
+            <span className="plate-mist" style={{ opacity: overlays.mist }} aria-hidden />
+          </>
+        )}
         {!imageUrl && !running && !failure && (
-          <span className="mono-label muted">{tile.content.aspectRatio}</span>
+          <span className="mono-label muted">{aspectRatio}</span>
         )}
         {imageUrl && <span className="plate-scrim" aria-hidden />}
 
         {refining !== null && (
-          <div className="plate-progress">
-            <span
-              className="progress"
-              role="progressbar"
-              aria-label="Generation progress"
-              aria-valuenow={refining}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <span style={{ width: `${refining}%` }} />
-            </span>
-            <span className="mono-label accent">Refining {refining}%</span>
-          </div>
+          <>
+            <span className="scan-beam" data-testid="scan-beam" aria-hidden />
+            <div className="plate-progress">
+              <span
+                className="progress"
+                role="progressbar"
+                aria-label="Generation progress"
+                aria-valuenow={refining}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <span style={{ width: `${refining}%` }} />
+              </span>
+              <span className="mono-label accent">Refining {refining}%</span>
+            </div>
+          </>
         )}
 
         {failure && (
@@ -95,20 +124,45 @@ export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSPro
         )}
       </div>
 
-      <footer className="tile-foot image-foot">
-        <span className="mono-label muted">
-          {failure
-            ? "Prompt & variation key kept"
-            : floating
-              ? "Floating: not joined"
-              : `${tile.content.aspectRatio} · Variation key ${tile.content.variationKey}`}
-        </span>
-        {!running && !failure && (
-          <button type="button" className="chip-button" onClick={generate}>
-            {imageUrl ? "Vary" : "Make it"}
-          </button>
-        )}
-      </footer>
+      {large ? (
+        <div className="image-controls">
+          <p className="prompt caption">{prompt}</p>
+          <div className="chips">
+            {chips.slice(0, VISIBLE_CHIPS).map((chip) => (
+              <span key={chip} className="chip">
+                {chip}
+              </span>
+            ))}
+            {chips.length > VISIBLE_CHIPS && (
+              <span className="chip muted">+{chips.length - VISIBLE_CHIPS}</span>
+            )}
+          </div>
+          <div className="actions">
+            {action || <span className="chip-button chip-button-placeholder" aria-hidden />}
+            <button type="button" className="chip-button" disabled title="Not in this build">
+              Upscale
+            </button>
+            <button type="button" className="chip-button" disabled title="Not in this build">
+              Fork
+            </button>
+          </div>
+          <div className="tile-foot mono-label muted">
+            <span>{failure ? "Prompt & variation key kept" : aspectRatio}</span>
+            <span className="push-right">Variation key {variationKey}</span>
+          </div>
+        </div>
+      ) : (
+        <footer className="tile-foot image-foot">
+          <span className="mono-label muted">
+            {failure
+              ? "Prompt & variation key kept"
+              : floating
+                ? "Floating: not joined"
+                : `${aspectRatio} · Variation key ${variationKey}`}
+          </span>
+          {action}
+        </footer>
+      )}
     </article>
   );
 }
