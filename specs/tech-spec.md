@@ -25,14 +25,24 @@ Technical decisions for the build. The visual and interaction design lives in [i
 |---|---|
 | Inlay | The workspace. Has clusters. |
 | Cluster | Named group of edge-locked tiles. Has tiles. |
-| Tile | Kind: `image`, `thought`, `mood`, `deck`. Has status, position, size, content. |
+| Tile | Kind: `image`, `thought`, `mood`, `deck`. Has status, position, size, content. `kind` decides the shape of `content` (a Zod discriminated union). `clusterId` is null for a floating tile. |
 | GenerationJob | One image generation: `queued` → `refining` (progress %) → `done` or `failed`. |
+
+Ids are lowercase slugs (e.g. `descent`, `chamber-plate-02`), validated by the shared `IdSchema`.
 
 ## Shared contract
 
 - Zod schemas in `shared` are the single source of truth.
 - Types come from `z.infer`, so client and api fail to compile if the contract drifts.
 - The api validates requests with the schemas. The client parses responses with them.
+- `endpoints.ts` lists each endpoint's method, path (Express style, `/api/inlays/:id`), path params and response schema. The api converts paths to OpenAPI style (`{id}`) when registering routes.
+
+Endpoints so far:
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/api/health` | Health check |
+| GET | `/api/inlays/:id` | The inlay with all of its clusters and tiles (`InlayDetail`) |
 
 ## API
 
@@ -43,7 +53,8 @@ Technical decisions for the build. The visual and interaction design lives in [i
 - Rate limiting per client IP (read from `x-forwarded-for` behind Vercel's proxy) with `hono-rate-limiter`: 100 requests/min overall, 10/min for `POST /api/tiles/:id/generate`. Returns `429` with `Retry-After`; the client shows a message. In-memory counters, so limits are per Vercel instance for now. Limits are configurable and turned off in unit and E2E tests, like the mock latency.
 - CORS via Hono's `cors()` middleware. Allowed origins come from `CORS_ORIGINS` (comma-separated), defaulting to the local client (`http://localhost:5173`).
 - `createApp()` in `app.ts` builds the app without starting a server. `server.ts` runs it on Node locally; a Vercel entry will reuse it, so either Vercel layout stays possible.
-- In-memory data behind a repository interface, so a real database can replace it later.
+- In-memory data behind a repository interface (`repos/`), so a real database can replace it later. `createApp()` takes the repository as a dependency, so tests can pass in their own data. Reads return copies, so callers can't change stored data.
+- Seed data (`data/seed.ts`) is the design's "Descent: concept board" scene: one cluster with all four tile kinds, plus the floating failure demo tile. Image URLs are null until real images are added with the canvas.
 - Mock behavior (latency, random failure rate) is configurable. Random failures are off by default.
 - Seeded failure demo: the tile "Chamber: plate 02 (fails once, retry works)" (named after the design's Generation Lifecycle example, with the hint added so reviewers know the failure is intentional) fails its first generation with "Generation timed out" and succeeds on retry. Tests use it for the failure path instead of randomness.
 
@@ -67,6 +78,8 @@ All unit and component tests use Vitest. Tests live in `__tests__/` folders next
 Drag, pan and extrude are left to Playwright, since jsdom has no real layout or pointer events.
 
 Playwright runs in the locally installed Google Chrome (`channel: "chrome"`), so setup needs no browser download. Chrome must be installed (macOS, Windows or Linux x64).
+
+E2E tests run against localhost by default (Playwright starts or reuses the dev servers). Setting `E2E_BASE_URL` points them at a deployed site, such as a Vercel preview, and skips the local servers. `VERCEL_AUTOMATION_BYPASS_SECRET`, when set, is sent as the `x-vercel-protection-bypass` header to get past preview deployment protection. API-level E2E tests use Playwright's `request` fixture against the same base URL.
 
 ### Coverage
 

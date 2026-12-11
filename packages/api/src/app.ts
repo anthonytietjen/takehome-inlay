@@ -4,15 +4,25 @@ import { Scalar } from "@scalar/hono-api-reference";
 import { cors } from "hono/cors";
 import { requestId } from "hono/request-id";
 import { config } from "./config";
+import { seedInlays } from "./data/seed";
 import { logger } from "./logger";
+import { InMemoryInlayRepository, type InlayRepository } from "./repos/inlayRepository";
 import { healthRoutes } from "./routes/health";
+import { inlayRoutes } from "./routes/inlays";
 import type { AppEnv } from "./types";
+
+export type AppDependencies = {
+  inlayRepo?: InlayRepository;
+};
 
 /**
  * Builds the Hono app without starting a server, so the same app runs under
  * Node locally (server.ts), in tests (app.request) and on Vercel.
+ * Dependencies can be passed in, so tests can use their own data.
  */
-export function createApp() {
+export function createApp({
+  inlayRepo = new InMemoryInlayRepository(seedInlays),
+}: AppDependencies = {}) {
   const app = new OpenAPIHono<AppEnv>({
     // Invalid requests get the shared error shape instead of Zod's default response.
     defaultHook: (result, c) => {
@@ -47,6 +57,7 @@ export function createApp() {
   });
 
   app.route("/", healthRoutes);
+  app.route("/", inlayRoutes(inlayRepo));
 
   app.doc31("/api/openapi.json", {
     openapi: "3.1.0",

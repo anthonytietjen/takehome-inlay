@@ -1,0 +1,127 @@
+import type { InlayDetail } from "@inlay/shared";
+
+/**
+ * The "Descent" scene from the design handoff (specs/inlay-spec.md, 03. Reference canvas).
+ * Image URLs are null until real images are added with the canvas.
+ */
+export const seedInlays: InlayDetail[] = [
+  {
+    inlay: {
+      id: "descent",
+      name: "Descent: concept board",
+      updatedAt: "2026-12-11T09:00:00.000Z",
+    },
+    clusters: [{ id: "act-1", name: "Act I: The Descent" }],
+    tiles: [
+      {
+        id: "act-1-beats",
+        clusterId: "act-1",
+        kind: "thought",
+        title: "Act I: Beats",
+        status: "resting",
+        x: 0,
+        y: 0,
+        w: 280,
+        h: 288,
+        content: {
+          beats: [
+            "Cold open: the shaft mouth at dusk, lamp the only warm thing for a mile",
+            "Mara descends alone: four hundred metres",
+            "Radio dies at the halfway mark",
+            "The chamber: something down there is already lit",
+            "Cut to black on the lamp failing",
+          ],
+        },
+      },
+      {
+        id: "shaft-mouth-dusk",
+        clusterId: "act-1",
+        kind: "image",
+        title: "EXT. Shaft Mouth: Dusk",
+        status: "resting",
+        x: 288,
+        y: 0,
+        w: 400,
+        h: 288,
+        content: {
+          prompt: "a mining shaft mouth at dusk, one sodium lamp, volumetric mist",
+          chips: ["35mm Film", "Volumetric Mist", "Low Key", "Sodium", "Wide"],
+          aspectRatio: "16:9",
+          variationKey: 4471,
+          imageUrl: null,
+        },
+      },
+      {
+        id: "sodium-and-stone",
+        clusterId: "act-1",
+        kind: "mood",
+        title: "Sodium & stone",
+        status: "resting",
+        x: 696,
+        y: 0,
+        w: 280,
+        h: 288,
+        content: {
+          label: "Style reference",
+          pins: [{ imageUrl: null }, { imageUrl: null }, { imageUrl: null }, { imageUrl: null }],
+          totalPins: 19,
+        },
+      },
+      {
+        id: "helmet-lamp-cu",
+        clusterId: "act-1",
+        kind: "image",
+        title: "Helmet lamp: CU",
+        status: "resting",
+        x: 0,
+        y: 296,
+        w: 280,
+        h: 200,
+        content: {
+          prompt: "helmet lamp close-up, beam cutting through dust",
+          chips: ["35mm Film", "Low Key"],
+          aspectRatio: "4:5",
+          variationKey: 1188,
+          imageUrl: null,
+        },
+      },
+      {
+        id: "act-1-grade",
+        clusterId: "act-1",
+        kind: "deck",
+        title: "Cluster Deck: Act I grade",
+        status: "resting",
+        x: 288,
+        y: 296,
+        w: 688,
+        h: 200,
+        content: {
+          drift: 0.42,
+          density: 0.6,
+          grain: 0.35,
+          mist: 0.7,
+          grade: "sodium",
+        },
+      },
+      {
+        // Seeded failure demo: its first generation fails, and Retry succeeds.
+        id: "chamber-plate-02",
+        clusterId: null,
+        kind: "image",
+        title: "Chamber: plate 02 (fails once, retry works)",
+        status: "resting",
+        x: 1040,
+        y: 120,
+        w: 288,
+        h: 200,
+        content: {
+          prompt: "the chamber below, something already lit, a lone figure",
+          chips: ["35mm Film", "Cool Violet"],
+          aspectRatio: "16:9",
+          variationKey: 2207,
+          imageUrl: null,
+        },
+      },
+    ],
+  },
+];
