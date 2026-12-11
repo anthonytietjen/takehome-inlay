@@ -58,8 +58,10 @@ export function DeckTile({ tile, style }: { tile: DeckTileData; style?: CSSPrope
           ))}
         </div>
 
-        <fieldset className="deck-grade">
-          <legend className="mono-label muted">Grade</legend>
+        <div className="deck-grade">
+          <span className="mono-label muted" aria-hidden>
+            Grade
+          </span>
           <div role="radiogroup" aria-label="Grade" className="segmented">
             {GRADES.map(({ value, label }) => (
               <label key={value} className="segment">
@@ -74,7 +76,7 @@ export function DeckTile({ tile, style }: { tile: DeckTileData; style?: CSSPrope
               </label>
             ))}
           </div>
-        </fieldset>
+        </div>
       </div>
     </article>
   );

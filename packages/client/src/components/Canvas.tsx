@@ -1,41 +1,73 @@
 import type { InlayDetail, Tile } from "@inlay/shared";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCamera } from "../hooks/useCamera";
 import { ClusterGradeContext, type ClusterGrades } from "../hooks/useClusterGrade";
 import type { DeckSettings } from "../utils/grade";
+import { tierOf } from "../utils/camera";
 import { boundsOf, relativeTo, type Rect } from "../utils/layout";
+import { CameraReadout } from "./CameraReadout";
 import { TileCard } from "./TileCard";
 
-/** Cluster padding (spec 01: 24) and the room around the scene on the canvas. */
+/** Cluster padding (spec 01: 24). */
 const CLUSTER_PADDING = 24;
-const CANVAS_MARGIN = { x: 78, y: 152 };
 /** The cluster label sits this far above its bed. */
 const LABEL_OFFSET = 34;
+/** The dot grid's spacing at 100% (spec 03: 30px). */
+const GRID = 30;
 
 const position = ({ x, y, w, h }: Rect) => ({ left: x, top: y, width: w, height: h });
 
 /**
- * Draws clusters and tiles at their saved positions (canvas pixels) on the dot-grid ground.
- * Pan and fit come later.
+ * Draws clusters and tiles at their saved positions (canvas pixels) on the dot-grid
+ * ground, through a camera that fits the scene on load and then pans and zooms
+ * (see useCamera). The readout below shows where you are.
  */
 export function Canvas({ detail }: { detail: InlayDetail }) {
-  const scene = boundsOf(detail.tiles, CLUSTER_PADDING);
-  const origin: Rect = {
-    x: scene.x - CANVAS_MARGIN.x,
-    y: scene.y - CANVAS_MARGIN.y,
-    w: scene.w + CANVAS_MARGIN.x * 2,
-    h: scene.h + CANVAS_MARGIN.y + 120,
-  };
+  const scene = useMemo(() => {
+    const bounds = boundsOf(detail.tiles, CLUSTER_PADDING);
+    return { ...bounds, y: bounds.y - LABEL_OFFSET, h: bounds.h + LABEL_OFFSET };
+  }, [detail.tiles]);
   const floating = detail.tiles.filter((t) => t.clusterId === null);
   const grades = useDeckGrades(detail.tiles);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const { camera, fit, cycleZoom, handlers } = useCamera(viewportRef, scene);
+  const tier = camera ? tierOf(camera.zoom) : "Interactive";
 
   return (
     <ClusterGradeContext value={grades}>
-      <div className="canvas-viewport" data-testid="canvas-ground">
-        <div className="canvas" style={{ width: origin.w, height: origin.h }}>
+      <div
+        ref={viewportRef}
+        className="canvas-viewport"
+        data-testid="canvas-ground"
+        data-tier={tier}
+        role="region"
+        aria-label="Canvas. Drag or use the arrow keys to pan, plus and minus to zoom."
+        tabIndex={0}
+        style={
+          camera
+            ? {
+                backgroundPosition: `${camera.tx}px ${camera.ty}px`,
+                backgroundSize: `${GRID * camera.zoom}px ${GRID * camera.zoom}px`,
+              }
+            : undefined
+        }
+        {...handlers}
+      >
+        <div
+          className="canvas"
+          style={
+            camera
+              ? ({
+                  transform: `translate(${camera.tx}px, ${camera.ty}px) scale(${camera.zoom})`,
+                  "--zoom": camera.zoom,
+                } as CSSProperties)
+              : { visibility: "hidden" }
+          }
+        >
           {detail.clusters.map((cluster) => {
             const tiles = detail.tiles.filter((t) => t.clusterId === cluster.id);
             if (tiles.length === 0) return null;
-            const bed = relativeTo(boundsOf(tiles, CLUSTER_PADDING), origin);
+            const bed = boundsOf(tiles, CLUSTER_PADDING);
             return (
               <div key={cluster.id}>
                 <div
@@ -54,21 +86,25 @@ export function Canvas({ detail }: { detail: InlayDetail }) {
                   style={position(bed)}
                 >
                   {tiles.map((tile) => (
-                    <PlacedTile
-                      key={tile.id}
-                      tile={tile}
-                      origin={{ ...origin, x: origin.x + bed.x, y: origin.y + bed.y }}
-                    />
+                    <PlacedTile key={tile.id} tile={tile} origin={bed} />
                   ))}
                 </section>
               </div>
             );
           })}
           {floating.map((tile) => (
-            <PlacedTile key={tile.id} tile={tile} origin={origin} />
+            <PlacedTile key={tile.id} tile={tile} origin={{ x: 0, y: 0, w: 0, h: 0 }} />
           ))}
         </div>
       </div>
+      {camera && (
+        <CameraReadout
+          camera={camera}
+          viewport={viewportRef}
+          onCycleZoom={cycleZoom}
+          onReset={fit}
+        />
+      )}
     </ClusterGradeContext>
   );
 }
