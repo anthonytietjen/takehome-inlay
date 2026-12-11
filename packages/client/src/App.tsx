@@ -4,9 +4,5 @@ import { InlayView } from "./components/InlayView";
 const INLAY_ID = "descent";
 
 export function App() {
-  return (
-    <main className="app">
-      <InlayView inlayId={INLAY_ID} />
-    </main>
-  );
+  return <InlayView inlayId={INLAY_ID} />;
 }

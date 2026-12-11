@@ -11,23 +11,24 @@ describe("TileCard", () => {
   it("shows a thought tile's beats", () => {
     render(<TileCard tile={tile("t-thought")} />);
     const card = screen.getByRole("article", { name: "Beats" });
-    expect(card).toHaveTextContent("Thought");
+    expect(card).toHaveAttribute("aria-roledescription", "Thought tile");
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       "First beat",
       "Second beat",
     ]);
+    expect(screen.getByText("2 beats")).toBeInTheDocument();
   });
 
   it("draws image tiles with ImageTile", () => {
     renderWithQuery(<TileCard tile={tile("t-image")} />);
     expect(screen.getByRole("img", { name: "a wide shot" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Make it" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Vary" })).toBeInTheDocument();
   });
 
   it("shows a mood tile's pins, label and pin count", () => {
     render(<TileCard tile={tile("t-mood")} />);
-    expect(screen.getByText("Style reference · 7 pins")).toBeInTheDocument();
-    expect(screen.getByText("Queued")).toBeInTheDocument();
+    expect(screen.getByText("Style reference")).toBeInTheDocument();
+    expect(screen.getByText("+7")).toBeInTheDocument();
   });
 
   it("shows a deck tile's settings", () => {

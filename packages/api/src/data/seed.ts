@@ -14,7 +14,8 @@ export const defaultGeneratedImage = "/images/chamber-empty.png";
 export const failOnFirstAttempt: ReadonlySet<string> = new Set(["chamber-plate-02"]);
 
 /**
- * The "Descent" scene from the design handoff (specs/inlay-spec.md, 03. Reference canvas).
+ * The "Descent" scene from the design handoff (specs/inlay-spec.md, 03. Reference canvas),
+ * laid out on the reference grid: columns 268/316/316, rows 188/202/156, gap 8.
  * Images are the design handoff's mock "generated" images, served by the client from /images.
  */
 export const seedInlays: InlayDetail[] = [
@@ -34,8 +35,8 @@ export const seedInlays: InlayDetail[] = [
         status: "resting",
         x: 0,
         y: 0,
-        w: 280,
-        h: 288,
+        w: 268,
+        h: 398,
         content: {
           beats: [
             "Cold open: the shaft mouth at dusk, lamp the only warm thing for a mile",
@@ -52,10 +53,10 @@ export const seedInlays: InlayDetail[] = [
         kind: "image",
         title: "EXT. Shaft Mouth: Dusk",
         status: "resting",
-        x: 288,
+        x: 276,
         y: 0,
-        w: 400,
-        h: 288,
+        w: 316,
+        h: 398,
         content: {
           prompt: "a mining shaft mouth at dusk, one sodium lamp, volumetric mist",
           chips: ["35mm Film", "Volumetric Mist", "Low Key", "Sodium", "Wide"],
@@ -70,10 +71,10 @@ export const seedInlays: InlayDetail[] = [
         kind: "mood",
         title: "Sodium & stone",
         status: "resting",
-        x: 696,
+        x: 600,
         y: 0,
-        w: 280,
-        h: 288,
+        w: 316,
+        h: 188,
         content: {
           label: "Style reference",
           pins: [
@@ -91,10 +92,10 @@ export const seedInlays: InlayDetail[] = [
         kind: "image",
         title: "Helmet lamp: CU",
         status: "resting",
-        x: 0,
-        y: 296,
-        w: 280,
-        h: 200,
+        x: 600,
+        y: 196,
+        w: 316,
+        h: 202,
         content: {
           prompt: "helmet lamp close-up, beam cutting through dust",
           chips: ["35mm Film", "Low Key"],
@@ -109,10 +110,10 @@ export const seedInlays: InlayDetail[] = [
         kind: "deck",
         title: "Cluster Deck: Act I grade",
         status: "resting",
-        x: 288,
-        y: 296,
-        w: 688,
-        h: 200,
+        x: 0,
+        y: 406,
+        w: 592,
+        h: 156,
         content: {
           drift: 0.42,
           density: 0.6,
@@ -128,8 +129,8 @@ export const seedInlays: InlayDetail[] = [
         kind: "image",
         title: "Chamber: plate 02 (fails once, retry works)",
         status: "resting",
-        x: 1040,
-        y: 120,
+        x: 1006,
+        y: 348,
         w: 288,
         h: 200,
         content: {

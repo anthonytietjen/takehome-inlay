@@ -12,7 +12,7 @@ describe("InlayView", () => {
     renderWithQuery(<InlayView inlayId="test" />);
     expect(screen.getByRole("status")).toHaveTextContent("Loading inlay");
     expect(await screen.findByRole("heading", { name: "Test board" })).toBeInTheDocument();
-    expect(screen.getByText("5 tiles")).toBeInTheDocument();
+    expect(screen.getByTestId("cluster-label")).toHaveTextContent("4 tiles");
   });
 
   it("puts cluster tiles in their cluster and floating tiles outside it", async () => {
