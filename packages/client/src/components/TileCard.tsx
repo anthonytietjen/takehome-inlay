@@ -1,22 +1,13 @@
-import type { Tile, TileStatus } from "@inlay/shared";
+import type { Tile } from "@inlay/shared";
 import type { CSSProperties } from "react";
-
-const KIND_LABELS: Record<Tile["kind"], string> = {
-  image: "Image",
-  thought: "Thought",
-  mood: "Mood",
-  deck: "Deck",
-};
-
-const STATUS_LABELS: Record<TileStatus, string> = {
-  resting: "Resting",
-  queued: "Queued",
-  refining: "Refining",
-  needs_you: "Needs you",
-};
+import { KIND_LABELS, STATUS_LABELS } from "../utils/tileLabels";
+import { ImageTile } from "./ImageTile";
 
 /** One tile, drawn at its position. The body depends on the tile's kind. */
 export function TileCard({ tile, style }: { tile: Tile; style?: CSSProperties }) {
+  // Image tiles are full-bleed and can generate, so they have their own component.
+  if (tile.kind === "image") return <ImageTile tile={tile} style={style} />;
+
   return (
     <article className="tile" aria-label={tile.title} style={style}>
       <header className="tile-header">
@@ -31,7 +22,7 @@ export function TileCard({ tile, style }: { tile: Tile; style?: CSSProperties })
   );
 }
 
-function TileBody({ tile }: { tile: Tile }) {
+function TileBody({ tile }: { tile: Exclude<Tile, { kind: "image" }> }) {
   switch (tile.kind) {
     case "thought":
       return (
@@ -41,24 +32,18 @@ function TileBody({ tile }: { tile: Tile }) {
           ))}
         </ol>
       );
-    case "image":
-      return (
-        <>
-          <div className="tile-image">
-            {tile.content.imageUrl ? (
-              <img src={tile.content.imageUrl} alt={tile.content.prompt} />
-            ) : (
-              <span className="data muted">{tile.content.aspectRatio}</span>
-            )}
-          </div>
-          <p className="data muted tile-clip">{tile.content.prompt}</p>
-        </>
-      );
     case "mood":
       return (
-        <p className="data muted">
-          {tile.content.label} · {tile.content.totalPins} pins
-        </p>
+        <>
+          <div className="tile-pins">
+            {tile.content.pins.map((pin, i) =>
+              pin.imageUrl ? <img key={i} src={pin.imageUrl} alt="" /> : <span key={i} />,
+            )}
+          </div>
+          <p className="data muted">
+            {tile.content.label} · {tile.content.totalPins} pins
+          </p>
+        </>
       );
     case "deck":
       return (

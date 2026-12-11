@@ -35,6 +35,8 @@ export function fillPath(path: string, params: Record<string, string> = {}): str
 export type CallOptions = {
   /** Values for the endpoint's path params, e.g. { id: "descent" }. */
   params?: Record<string, string>;
+  /** Sent as JSON, for POST and PATCH endpoints. */
+  body?: unknown;
   baseUrl?: string;
 };
 
@@ -44,12 +46,18 @@ export type CallOptions = {
  */
 export async function call<TSchema extends z.ZodType>(
   endpoint: Endpoint<TSchema>,
-  { params, baseUrl = API_BASE_URL }: CallOptions = {},
+  { params, body, baseUrl = API_BASE_URL }: CallOptions = {},
 ): Promise<z.infer<TSchema>> {
   const url = buildUrl(baseUrl, fillPath(endpoint.path, params));
   let res: Response;
   try {
-    res = await fetch(url, { method: endpoint.method });
+    res = await fetch(url, {
+      method: endpoint.method,
+      ...(body !== undefined && {
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    });
   } catch {
     throw new ApiError("Could not reach the api", 0, "NETWORK_ERROR");
   }

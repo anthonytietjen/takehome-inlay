@@ -30,7 +30,11 @@ describe("POST /api/tiles/:id/generate", () => {
     advance(600);
     expect(await getJob(job.id)).toMatchObject({ status: "refining", progress: 50 });
     advance(400);
-    expect(await getJob(job.id)).toMatchObject({ status: "done", progress: 100 });
+    expect(await getJob(job.id)).toMatchObject({
+      status: "done",
+      progress: 100,
+      imageUrl: "/images/shaft-mouth-dusk.png",
+    });
   });
 
   it("works without a request body", async () => {
@@ -50,7 +54,10 @@ describe("POST /api/tiles/:id/generate", () => {
     const retry = await generate("chamber-plate-02", { retryOf: first.id });
     const job = GenerationJobSchema.parse(await retry.json());
     advance(DURATION);
-    expect(await getJob(job.id)).toMatchObject({ status: "done" });
+    expect(await getJob(job.id)).toMatchObject({
+      status: "done",
+      imageUrl: "/images/chamber-figure.png",
+    });
   });
 
   it("rejects a retryOf that isn't a failed job for the tile", async () => {
