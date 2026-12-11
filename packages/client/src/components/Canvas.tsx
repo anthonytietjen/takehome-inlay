@@ -1,11 +1,21 @@
 import type { InlayDetail, Tile } from "@inlay/shared";
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
+import { CanvasTierContext } from "../hooks/useCanvasTier";
 import { useCamera } from "../hooks/useCamera";
 import { ClusterGradeContext, type ClusterGrades } from "../hooks/useClusterGrade";
 import type { DeckSettings } from "../utils/grade";
 import { tierOf } from "../utils/camera";
 import { boundsOf, relativeTo, type Rect } from "../utils/layout";
+import { ARROW_DIRECTIONS, nextInDirection } from "../utils/spatialNav";
 import { CameraReadout } from "./CameraReadout";
+import { ShortcutsDialog } from "./ShortcutsDialog";
 import { TileCard } from "./TileCard";
 
 /** Cluster padding (spec 01: 24). */
@@ -16,6 +26,12 @@ const LABEL_OFFSET = 34;
 const GRID = 30;
 
 const position = ({ x, y, w, h }: Rect) => ({ left: x, top: y, width: w, height: h });
+
+/** What Enter can go into inside a tile. */
+const FOCUSABLE = "button:not(:disabled), input:not(:disabled), a[href]";
+
+/** Tiles top to bottom, then left to right, so Tab follows the way the board reads. */
+const readingOrder = (tiles: Tile[]) => [...tiles].sort((a, b) => a.y - b.y || a.x - b.x);
 
 /**
  * Draws clusters and tiles at their saved positions (canvas pixels) on the dot-grid
@@ -30,81 +46,144 @@ export function Canvas({ detail }: { detail: InlayDetail }) {
   const floating = detail.tiles.filter((t) => t.clusterId === null);
   const grades = useDeckGrades(detail.tiles);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const { camera, fit, cycleZoom, handlers } = useCamera(viewportRef, scene);
+  const { camera, fit, cycleZoom, handlers, handleKey } = useCamera(viewportRef, scene);
   const tier = camera ? tierOf(camera.zoom) : "Interactive";
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  // Keys that work wherever focus is: ? for the shortcuts, and canvas keys
+  // when nothing has focus yet (so arrows pan right after the page loads).
+  useEffect(() => {
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey) return;
+      if (e.key === "?" || (e.key === "/" && e.shiftKey)) {
+        setShortcutsOpen(true);
+        e.preventDefault();
+      } else if (document.activeElement === document.body && handleKey(e)) {
+        viewportRef.current?.focus({ preventScroll: true });
+        e.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleKey]);
+
+  const focusTile = (id: string) =>
+    viewportRef.current
+      ?.querySelector<HTMLElement>(`[data-tile-id="${CSS.escape(id)}"]`)
+      ?.focus({ preventScroll: true });
+
+  // Canvas focused: camera keys. Tile focused: arrows move between tiles, Enter goes
+  // in, Esc goes out. Inside a tile: Esc returns to the tile; other keys are the control's.
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement;
+    if (target === e.currentTarget) {
+      if (handleKey(e)) e.preventDefault();
+      return;
+    }
+    const tileEl = target.closest<HTMLElement>("[data-tile-id]");
+    if (!tileEl) return;
+    if (target !== tileEl) {
+      if (e.key === "Escape") {
+        tileEl.focus({ preventScroll: true });
+        e.preventDefault();
+      }
+      return;
+    }
+    const direction = ARROW_DIRECTIONS[e.key];
+    const from = detail.tiles.find((t) => t.id === tileEl.dataset.tileId);
+    if (direction && from) {
+      const next = nextInDirection(detail.tiles, from, direction);
+      if (next) focusTile(next.id);
+    } else if (e.key === "Enter") {
+      const first = [...tileEl.querySelectorAll<HTMLElement>(FOCUSABLE)].find(
+        (el) => !el.closest("[inert]"),
+      );
+      first?.focus();
+    } else if (e.key === "Escape") {
+      viewportRef.current?.focus({ preventScroll: true });
+    } else {
+      return;
+    }
+    e.preventDefault();
+  };
 
   return (
     <ClusterGradeContext value={grades}>
-      <div
-        ref={viewportRef}
-        className="canvas-viewport"
-        data-testid="canvas-ground"
-        data-tier={tier}
-        role="region"
-        aria-label="Canvas. Drag or use the arrow keys to pan, plus and minus to zoom."
-        tabIndex={0}
-        style={
-          camera
-            ? {
-                backgroundPosition: `${camera.tx}px ${camera.ty}px`,
-                backgroundSize: `${GRID * camera.zoom}px ${GRID * camera.zoom}px`,
-              }
-            : undefined
-        }
-        {...handlers}
-      >
+      <CanvasTierContext value={tier}>
         <div
-          className="canvas"
+          ref={viewportRef}
+          className="canvas-viewport"
+          data-testid="canvas-ground"
+          data-tier={tier}
+          role="region"
+          aria-label="Canvas. Drag or use the arrow keys to pan, plus and minus to zoom."
+          tabIndex={0}
+          onKeyDown={onKeyDown}
           style={
             camera
-              ? ({
-                  transform: `translate(${camera.tx}px, ${camera.ty}px) scale(${camera.zoom})`,
-                  "--zoom": camera.zoom,
-                } as CSSProperties)
-              : { visibility: "hidden" }
+              ? {
+                  backgroundPosition: `${camera.tx}px ${camera.ty}px`,
+                  backgroundSize: `${GRID * camera.zoom}px ${GRID * camera.zoom}px`,
+                }
+              : undefined
           }
+          {...handlers}
         >
-          {detail.clusters.map((cluster) => {
-            const tiles = detail.tiles.filter((t) => t.clusterId === cluster.id);
-            if (tiles.length === 0) return null;
-            const bed = boundsOf(tiles, CLUSTER_PADDING);
-            return (
-              <div key={cluster.id}>
-                <div
-                  className="cluster-label"
-                  data-testid="cluster-label"
-                  style={{ left: bed.x, top: bed.y - LABEL_OFFSET }}
-                >
-                  <Grip />
-                  <span className="cluster-name">{cluster.name}</span>
-                  <span className="tag tag-ink">{tiles.length} tiles</span>
+          <div
+            className="canvas"
+            style={
+              camera
+                ? ({
+                    transform: `translate(${camera.tx}px, ${camera.ty}px) scale(${camera.zoom})`,
+                    "--zoom": camera.zoom,
+                  } as CSSProperties)
+                : { visibility: "hidden" }
+            }
+          >
+            {detail.clusters.map((cluster) => {
+              const tiles = readingOrder(detail.tiles.filter((t) => t.clusterId === cluster.id));
+              if (tiles.length === 0) return null;
+              const bed = boundsOf(tiles, CLUSTER_PADDING);
+              return (
+                <div key={cluster.id}>
+                  <div
+                    className="cluster-label"
+                    data-testid="cluster-label"
+                    style={{ left: bed.x, top: bed.y - LABEL_OFFSET }}
+                  >
+                    <Grip />
+                    <span className="cluster-name">{cluster.name}</span>
+                    <span className="tag tag-ink">{tiles.length} tiles</span>
+                  </div>
+                  <section
+                    role="group"
+                    aria-label={cluster.name}
+                    className="cluster"
+                    style={position(bed)}
+                  >
+                    {tiles.map((tile) => (
+                      <PlacedTile key={tile.id} tile={tile} origin={bed} />
+                    ))}
+                  </section>
                 </div>
-                <section
-                  role="group"
-                  aria-label={cluster.name}
-                  className="cluster"
-                  style={position(bed)}
-                >
-                  {tiles.map((tile) => (
-                    <PlacedTile key={tile.id} tile={tile} origin={bed} />
-                  ))}
-                </section>
-              </div>
-            );
-          })}
-          {floating.map((tile) => (
-            <PlacedTile key={tile.id} tile={tile} origin={{ x: 0, y: 0, w: 0, h: 0 }} />
-          ))}
+              );
+            })}
+            {floating.map((tile) => (
+              <PlacedTile key={tile.id} tile={tile} origin={{ x: 0, y: 0, w: 0, h: 0 }} />
+            ))}
+          </div>
         </div>
-      </div>
-      {camera && (
-        <CameraReadout
-          camera={camera}
-          viewport={viewportRef}
-          onCycleZoom={cycleZoom}
-          onReset={fit}
-        />
-      )}
+        {camera && (
+          <CameraReadout
+            camera={camera}
+            viewport={viewportRef}
+            onCycleZoom={cycleZoom}
+            onReset={fit}
+            onShowShortcuts={() => setShortcutsOpen(true)}
+          />
+        )}
+        <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      </CanvasTierContext>
     </ClusterGradeContext>
   );
 }

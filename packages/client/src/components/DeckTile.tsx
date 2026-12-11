@@ -1,5 +1,6 @@
 import type { Tile } from "@inlay/shared";
 import type { CSSProperties } from "react";
+import { useControlsFrozen } from "../hooks/useCanvasTier";
 import { useClusterGrade } from "../hooks/useClusterGrade";
 import { clampUnit, type DeckSettings } from "../utils/grade";
 import { STATUS_LABELS } from "../utils/tileLabels";
@@ -26,19 +27,22 @@ const GRADES: { value: DeckSettings["grade"]; label: string }[] = [
 export function DeckTile({ tile, style }: { tile: DeckTileData; style?: CSSProperties }) {
   const { settings: live, update } = useClusterGrade(tile.clusterId);
   const settings = live ?? tile.content;
+  const frozen = useControlsFrozen();
 
   return (
     <article
       className="tile"
       aria-label={tile.title}
       aria-roledescription="Deck tile"
+      data-tile-id={tile.id}
+      tabIndex={0}
       style={style}
     >
       <header className="tile-head">
         <h3 className="tile-title">{tile.title}</h3>
         <TileStatus label={STATUS_LABELS[tile.status]} />
       </header>
-      <div className="deck">
+      <div className="deck" inert={frozen}>
         <Dial value={settings.drift} />
 
         <div className="deck-sliders">

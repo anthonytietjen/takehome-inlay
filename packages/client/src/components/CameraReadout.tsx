@@ -10,11 +10,13 @@ export function CameraReadout({
   viewport,
   onCycleZoom,
   onReset,
+  onShowShortcuts,
 }: {
   camera: Camera;
   viewport: RefObject<HTMLElement | null>;
   onCycleZoom: () => void;
   onReset: () => void;
+  onShowShortcuts: () => void;
 }) {
   const el = viewport.current;
   const { x, y } = centreOf(camera, {
@@ -29,6 +31,14 @@ export function CameraReadout({
       <div className="readout readout-left">
         <button type="button" className="readout-button mono-label" onClick={onReset}>
           Reset view <kbd className="kbd">⇧1</kbd>
+        </button>
+        <button
+          type="button"
+          className="readout-button mono-label"
+          onClick={onShowShortcuts}
+          aria-label="Keyboard shortcuts"
+        >
+          Keys <kbd className="kbd">?</kbd>
         </button>
       </div>
       <div className="readout readout-right mono-data" data-testid="camera-readout">

@@ -4,7 +4,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type KeyboardEvent,
   type PointerEvent,
   type RefObject,
 } from "react";
@@ -21,6 +20,9 @@ const DRAG_THRESHOLD = 3;
 const MOUSE_NO_PAN = "button, input, label, a, .tile, .cluster-label";
 /** Touch presses on these don't pan (sliders and buttons). Elsewhere, even on a tile, they do. */
 const TOUCH_NO_PAN = "button, input, label, a";
+
+/** The parts of a key event the camera reads (React's and the DOM's both fit). */
+export type CameraKey = Pick<KeyboardEvent, "key" | "code" | "shiftKey" | "metaKey" | "ctrlKey">;
 
 type Pointer = { x: number; y: number; startX: number; startY: number; panning: boolean };
 
@@ -148,9 +150,11 @@ export function useCamera(viewportRef: RefObject<HTMLElement | null>, scene: Rec
     pinch.current = null;
   };
 
-  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    // Only when the canvas itself has focus, so sliders keep their arrow keys.
-    if (e.target !== e.currentTarget) return;
+  /**
+   * Canvas keys: arrows pan (Shift: further), + and - zoom, ⇧1 fits, ⌘0 is 100%.
+   * Returns whether the key was used. The caller decides when the canvas owns the keys.
+   */
+  const handleKey = (e: CameraKey): boolean => {
     const step = e.shiftKey ? KEY_PAN * 4 : KEY_PAN;
     const pans: Record<string, [number, number]> = {
       ArrowLeft: [step, 0],
@@ -169,10 +173,62 @@ export function useCamera(viewportRef: RefObject<HTMLElement | null>, scene: Rec
     } else if (e.key === "0" && (e.metaKey || e.ctrlKey)) {
       zoomTo(1);
     } else {
-      return;
+      return false;
     }
-    e.preventDefault();
+    return true;
   };
+
+  /** Pans just enough to bring an element inside the area clear of the chrome. */
+  const reveal = useCallback(
+    (el: Element) => {
+      const viewport = viewportRef.current;
+      if (!viewport) return;
+      const v = viewport.getBoundingClientRect();
+      const area = {
+        left: v.left + FIT_INSETS.left,
+        right: v.right - FIT_INSETS.right,
+        top: v.top + FIT_INSETS.top,
+        bottom: v.bottom - FIT_INSETS.bottom,
+      };
+      // Show the whole tile when it fits, otherwise the focused control itself.
+      const tile = el.closest(".tile");
+      const tileBox = tile?.getBoundingClientRect();
+      const box =
+        tileBox &&
+        tileBox.width <= area.right - area.left &&
+        tileBox.height <= area.bottom - area.top
+          ? tileBox
+          : el.getBoundingClientRect();
+      const shift = (start: number, end: number, min: number, max: number) =>
+        start < min || end - start > max - min ? min - start : end > max ? max - end : 0;
+      const dx = shift(box.left, box.right, area.left, area.right);
+      const dy = shift(box.top, box.bottom, area.top, area.bottom);
+      if (dx || dy) move((c) => panBy(c, dx, dy));
+    },
+    [move, viewportRef],
+  );
+
+  // Keyboard focus moves the camera, not the page. The browser scrolls the viewport
+  // to show a focused element even with overflow hidden: undo that, then pan instead.
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const onScroll = () => {
+      el.scrollLeft = 0;
+      el.scrollTop = 0;
+    };
+    const onFocusIn = (e: FocusEvent) => {
+      const target = e.target as Element;
+      if (target === el || !target.matches(":focus-visible")) return;
+      requestAnimationFrame(() => reveal(target));
+    };
+    el.addEventListener("scroll", onScroll);
+    el.addEventListener("focusin", onFocusIn);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("focusin", onFocusIn);
+    };
+  }, [reveal, viewportRef]);
 
   return {
     camera,
@@ -183,7 +239,7 @@ export function useCamera(viewportRef: RefObject<HTMLElement | null>, scene: Rec
       onPointerMove,
       onPointerUp,
       onPointerCancel: onPointerUp,
-      onKeyDown,
     },
+    handleKey,
   };
 }
