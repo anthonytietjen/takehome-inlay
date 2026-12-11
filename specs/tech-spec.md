@@ -1,0 +1,113 @@
+# Inlay: technical spec
+
+Technical decisions for the build. The visual and interaction design lives in [inlay-spec.md](inlay-spec.md).
+
+## Workspace
+
+- npm workspaces, all packages under `packages/`:
+  - `packages/client`: React + Vite frontend
+  - `packages/api`: TypeScript API
+  - `packages/shared`: Zod schemas and types (`@inlay/shared`), imported by client and api
+- Root `package.json` is `private: true` with `"workspaces": ["packages/*"]`.
+- `npm run dev` at the root starts api and client together (`concurrently`).
+- Root check scripts: `lint` (ESLint), `format` (Prettier), `typecheck` (`tsc` across packages).
+- Root test scripts: `test` (all), `test:client` (`npm test -w client`), `test:api` (`npm test -w api`), `test:coverage`, `test:e2e` (Playwright).
+- Node 26, pinned so all developers match: `.nvmrc` contains `26`, root `package.json` has `"engines": { "node": ">=26 <27" }`, and `.npmrc` sets `engine-strict=true` so `npm install` fails on other versions.
+- Ports: client on 5173 (Vite default), api on 3000 (Hono default). The client calls the api directly (URL from `VITE_API_URL`).
+
+## Domain model
+
+| Entity | Notes |
+|---|---|
+| Inlay | The workspace. Has clusters. |
+| Cluster | Named group of edge-locked tiles. Has tiles. |
+| Tile | Kind: `image`, `thought`, `mood`, `deck`. Has status, position, size, content. |
+| GenerationJob | One image generation: `queued` → `refining` (progress %) → `done` or `failed`. |
+
+## Shared contract
+
+- Zod schemas in `shared` are the single source of truth.
+- Types come from `z.infer`, so client and api fail to compile if the contract drifts.
+- The api validates requests with the schemas. The client parses responses with them.
+
+## API
+
+- **Hono** server, REST/JSON.
+- **OpenAPI** spec generated from the Zod schemas, served at `/openapi.json`; **Scalar** serves the docs at `/docs`.
+- **Pino** structured JSON logging, with Hono `requestId()` on each request.
+- Central error handler with one error shape: `{ error: { code, message, requestId, details? } }`. Status codes: 400 (Zod validation, field errors in `details`), 404, 429, 500 (generic message, full error logged). A failed generation job is a `failed` job status, not an HTTP error.
+- Rate limiting per client IP (read from `x-forwarded-for` behind Vercel's proxy) with `hono-rate-limiter`: 100 requests/min overall, 10/min for `POST /api/tiles/:id/generate`. Returns `429` with `Retry-After`; the client shows a message. In-memory counters, so limits are per Vercel instance for now. Limits are configurable and turned off in unit and E2E tests, like the mock latency.
+- CORS via Hono's `cors()` middleware, allowing the local client origin (`http://localhost:5173`). Next step: read allowed origins from an env var for deployed environments.
+- In-memory data behind a repository interface, so a real database can replace it later.
+- Mock behavior (latency, random failure rate) is configurable. Random failures are off by default.
+- Seeded failure demo: the tile "Chamber: plate 02 (fails once, retry works)" (named after the design's Generation Lifecycle example, with the hint added so reviewers know the failure is intentional) fails its first generation with "Generation timed out" and succeeds on retry. Tests use it for the failure path instead of randomness.
+
+## Client
+
+- React + Vite (no meta-framework).
+- **Server state:** TanStack Query.
+- **UI state** (camera, selection, open menus): local React hooks. Zustand is the next step if it grows.
+
+## Testing
+
+All unit and component tests use Vitest. Tests live in `__tests__/` folders next to the code they test.
+
+| Layer | Tools | Scope |
+|---|---|---|
+| Unit | Vitest | Pure functions in `utils/` (client and api) |
+| Component | Vitest, React Testing Library, MSW, jsdom | Tile states, empty canvas, omnibar |
+| API | Vitest + Hono `app.request()` | Status codes, validation, query params, job lifecycle |
+| E2E | Playwright | Full flows through the real client and api |
+
+Drag, pan and extrude are left to Playwright, since jsdom has no real layout or pointer events.
+
+### Coverage
+
+`@vitest/coverage-v8`, text and HTML reports (`coverage/` is git-ignored). Thresholds are set per folder:
+
+| Folder | Threshold | Why |
+|---|---|---|
+| `src/utils/**` | 90% (lines, functions, branches, statements) | Pure logic, cheap to test fully |
+| `src/components/**` | 60% (lines, functions) | Few component tests; layout and styling are not worth testing |
+| Everything else | Reported, not enforced | |
+
+```ts
+// packages/client/vitest.config.ts
+coverage: {
+  provider: "v8",
+  reporter: ["text", "html"],
+  include: ["src/**"],
+  exclude: ["src/**/__tests__/**", "src/main.tsx"],
+  thresholds: {
+    "src/utils/**": { lines: 90, functions: 90, branches: 90, statements: 90 },
+    "src/components/**": { lines: 60, functions: 60 },
+  },
+}
+```
+
+The api config uses only the `src/utils/**` threshold.
+
+## Linting and formatting
+
+- **ESLint** (typescript-eslint, React hooks rules) for linting, **Prettier** for formatting.
+- One shared config at the repo root for all packages.
+- Chosen over Biome for familiarity and ecosystem support. Biome would replace both with one faster tool.
+
+## Git hooks
+
+Husky at the repo root.
+
+- **pre-commit:** lint-staged runs ESLint and Prettier on staged files.
+- **pre-push:** type check, then unit tests with coverage (fails below the thresholds above).
+
+## Deployment
+
+- Deployed to **Vercel**.
+- Client: static Vite build.
+- API: Hono running as Vercel Functions.
+- The in-memory store lives inside the function, so data resets on cold starts and is not shared between instances. Acceptable for a mock; seeded data keeps the demo consistent.
+
+## Open questions
+
+- Playwright location: inside `packages/client` or its own `packages/e2e`.
+- Vercel layout: one project (client and api on the same domain) or two projects (separate domains, so production CORS is needed at launch).

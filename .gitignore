@@ -1,0 +1,27 @@
+.DS_Store
+.local
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Environment (commit .env.example instead)
+.env
+.env.*
+!.env.example
+
+# Test output
+coverage/
+test-results/
+playwright-report/
+playwright/.cache/
+
+# Vercel
+.vercel/
+
+# Logs
+*.log
+npm-debug.log*

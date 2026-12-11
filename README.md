@@ -1,0 +1,249 @@
+# Inlay
+
+Inlay is a spatial canvas for building a creative project out of generated pieces. Users lay tiles (generated images, written outlines, moodboards and style decks) on a dark canvas and group them into clusters.
+
+This repo is a working prototype: a React client and a TypeScript api that share one typed contract, with mocked data and simulated image generation.
+
+- **Live demo:** _coming soon_
+- **Design spec:** [specs/inlay-spec.md](specs/inlay-spec.md) (converted from the design handoff)
+- **Technical spec:** [specs/tech-spec.md](specs/tech-spec.md)
+
+## Assumptions and Scope
+
+The design handoff describes a full product. With a 1 to 3 hour budget, this first version focuses on the core loop and the API boundary.
+
+**In scope**
+
+- A pannable canvas with seeded clusters of the four tile kinds (image, thought, mood, deck)
+- Adding tiles, and a first-run empty state with starter presets
+- Simulated image generation: queued, refining with progress, done, or failed with retry
+- ⌘K search that moves the camera to the matching tile
+- Loading, empty and error states, plus the sync status pill
+
+**Out of scope for now**
+
+- Drag-to-extrude with ratio snapping, filaments (links between tiles) and zoom tiers
+- Multiplayer, comments and permissions
+- Undo stacks and sound
+
+**Assumptions**
+
+- Image generation is simulated with stock images from the design handoff. No real AI model is called.
+- Single user, no sign-in. The api starts with one seeded inlay ("Descent: concept board").
+- Data is held in memory, so it resets when the api restarts (and on Vercel cold starts).
+- Desktop first, designed at 1440×900 like the handoff, using a recent version of Chrome, Firefox or Safari.
+- UI copy follows the design's vocabulary: tile, cluster and inlay (never card, node or board).
+
+## Project Structure
+
+```
+inlay/
+├── packages/              # npm workspaces, as defined in package.json
+│   ├── api/               # TypeScript API: Hono framework, Scalar docs,
+│   │   │                  #   Pino logging, in-memory mock data
+│   │   └── src/
+│   │       └── utils/     # pure, unit-tested helpers
+│   │                      #   (tests in __tests__/)
+│   ├── client/            # React frontend: Vite, TanStack Query,
+│   │   │                  #   UI components
+│   │   └── src/
+│   │       ├── components/
+│   │       └── utils/     # pure, unit-tested helpers
+│   │                      #   (tests in __tests__/)
+│   └── shared/            # Zod schemas and types shared by
+│                          #   client and api
+└── specs/
+    ├── inlay-spec.md      # design spec, converted from the design handoff
+    ├── tech-spec.md       # technical decisions
+    └── design-assets/     # images from the design handoff
+```
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph client [client: React + Vite]
+        UI[Canvas UI] --> TQ[TanStack Query]
+    end
+    subgraph api [api: Hono]
+        Routes[Routes + Zod validation] --> Store[(In-memory store)]
+        Routes --> Jobs[Generation job simulator]
+    end
+    shared[shared: Zod schemas + types]
+    TQ -- REST / JSON --> Routes
+    client -. imports .-> shared
+    api -. imports .-> shared
+    api --> Docs[Scalar docs]
+```
+
+The client and api never import from each other. The only code they share is the contract in `shared`, so a schema change fails the TypeScript build on both sides.
+
+## Running on Localhost
+
+### Node Version
+
+The project is pinned to Node 26 so all developers run the same version.
+
+- [`.nvmrc`](.nvmrc) sets the version for nvm. Run `nvm use` in the project root to switch.
+- `engines` in the root [`package.json`](package.json) requires Node 26, and [`.npmrc`](.npmrc) sets `engine-strict=true`, so `npm install` fails on any other version instead of only warning.
+- Vercel also reads `engines` to choose the Node version for builds and functions.
+
+``` bash
+nvm use
+```
+
+### Install and Run
+
+The project is set up as an npm workspace with three packages: `client`, `api` and `shared`. Running `npm install` from the root installs packages for each workspace and shares common versions between them, avoiding duplicate downloads. It also links `shared` into the client and api, so both import the same Zod schemas.
+
+``` bash
+# from project root folder
+npm install     # installs all workspaces and sets up the git hooks
+npm run dev     # starts the api and client together
+```
+
+- Client: http://localhost:5173
+- API: http://localhost:3000
+
+## Unit Tests
+
+``` bash
+# Run all unit and component tests (client and api)
+npm test
+```
+
+### Client Unit & Component Tests
+
+Vitest, React Testing Library and MSW (Mock Service Worker).
+
+Coverage thresholds: 90% for `utils/` (pure logic, cheap to test fully), 60% for components (layout and drag interactions are covered by the Playwright E2E tests instead).
+
+``` bash
+npm run test:client
+```
+
+### API Unit Tests
+
+Vitest with Hono's `app.request()`.
+
+Coverage threshold: 90% for `utils/` (pure logic, cheap to test fully).
+
+``` bash
+npm run test:api
+```
+
+## E2E Tests
+
+Playwright launches a real browser against the running client and api, so these tests cover the full flow between them, including canvas interactions like drag and pan.
+
+``` bash
+# First run only: download the Playwright browsers
+npx playwright install
+
+# Run Playwright end-to-end tests
+npm run test:e2e
+```
+
+## Git Hooks
+
+Set up with Husky when you run `npm install`.
+
+- **[pre-commit](.husky/pre-commit):** lint-staged runs ESLint and Prettier on staged files only, so commits stay fast.
+- **[pre-push](.husky/pre-push):** type check, then unit tests with coverage. Fails if coverage drops below the thresholds listed under Unit Tests, as defined in the [client](packages/client/vitest.config.ts) and [api](packages/api/vitest.config.ts) Vitest configs.
+
+``` bash
+# Run the same checks by hand
+npm run lint            # ESLint
+npm run format          # Prettier
+npm run typecheck       # TypeScript, all packages
+
+# Run unit tests with a coverage report (HTML report in coverage/)
+npm run test:coverage
+```
+
+## API Documentation
+
+The OpenAPI spec is generated from the shared Zod schemas, so the docs always match the code.
+
+- Interactive docs (Scalar): http://localhost:3000/docs
+- OpenAPI spec (JSON): http://localhost:3000/openapi.json
+
+## Mock Backend Behavior
+
+The api serves realistic mock data from memory and simulates a slow backend, so the client's loading and error states can be seen:
+
+- **Latency:** each request waits 200 to 800ms.
+- **Generation:** an image job goes from queued to refining (progress climbs over a few seconds) to done.
+- **Failure demo:** generating on the seeded tile **Chamber: plate 02 (fails once, retry works)** fails the first time with "Generation timed out", showing the Needs You state and Retry button from the design. Retry succeeds. Other generations succeed unless random failures are turned on.
+
+### Environment Variables
+
+| Variable | Package | Default | Purpose |
+|---|---|---|---|
+| `PORT` | api | `3000` | Port the api listens on |
+| `MOCK_LATENCY_MS` | api | `200-800` | Simulated delay range per request. `0` turns it off |
+| `MOCK_FAILURE_RATE` | api | `0` | Share of generation jobs that fail at random, e.g. `0.15`. Off by default; the seeded failure demo works either way |
+| `RATE_LIMIT_ENABLED` | api | `true` | Turns rate limiting off for tests |
+| `VITE_API_URL` | client | `http://localhost:3000` | Where the client sends api requests |
+
+Unit and E2E tests set latency to `0` and turn rate limiting off, and use the seeded tile to test failure and retry, so results are predictable.
+
+## Error Handling
+
+All api errors use one JSON shape, handled by a central error handler:
+
+``` json
+{ "error": { "code": "VALIDATION_ERROR", "message": "kind must be image, thought, mood or deck", "requestId": "a1b2c3" } }
+```
+
+- **400** invalid input, with Zod's field errors in `details`
+- **404** unknown inlay, cluster, tile or job
+- **429** rate limit reached, with `Retry-After`
+- **500** unexpected errors (logged with the request ID, message kept generic)
+
+A failed generation is not an HTTP error: the job reports `status: "failed"` with a reason, and the tile shows Needs You. The `requestId` also appears in the Pino logs, so a reported error can be traced to its log lines.
+
+## Rate Limiting
+
+The api limits requests per client IP with `hono-rate-limiter`. Behind Vercel's proxy, the client IP is read from the `x-forwarded-for` header, so users don't share one limit.
+
+- **General:** 100 requests per minute.
+- **Image generation** (`POST /api/tiles/:id/generate`): 10 per minute, since generation is an expensive call.
+
+Over the limit, the api returns `429 Too Many Requests` with a `Retry-After` header, and the client shows a message instead of failing silently.
+
+For this first version, the counters are kept in memory, so on Vercel each function instance counts separately. A shared store (e.g. Redis) or Vercel's firewall rate limiting would make the limit global.
+
+## Optional Enhancements
+
+Extras from the brief's "Standing Out" list (update as built):
+
+- **End-to-end type safety:** the client and api share Zod schemas and types from `shared`, checked at compile time and at runtime.
+- **Optimistic updates with rollback:** tile edits show immediately and roll back if the api call fails.
+- **Keyboard-first navigation:** ⌘K opens search, Escape closes menus.
+
+## Decisions Made
+ - **REST API**. Alternatives include GraphQL, tRPC and gRPC.
+ - **React with Vite**. Alternatives include Next.js and Astro.
+ - **Hono** as the api framework. Alternatives include Express and Fastify.
+ - **Zod schemas** as the single API contract for client and api. Alternatives include tRPC and ts-rest.
+ - **TanStack Query** for server state. Alternatives include Vercel SWR and RTK Query.
+ - **Scalar** for API docs. Alternatives include Swagger UI and Redoc.
+ - **Pino** for structured logging. Alternatives include Winston and Hono's built-in logger.
+ - **npm workspaces** for the monorepo. Alternatives include pnpm and Yarn workspaces.
+ - **ESLint and Prettier** for linting and formatting. Alternatives include Biome.
+ - **Vercel** for deployment (static client, api as Vercel Functions). Alternatives include Render and Fly.io.
+
+## Next Steps
+ - **Postgres** in place of the in-memory store, behind the existing repository interface in `packages/api`. The data is relational (inlays → clusters → tiles), and JSONB columns can hold each tile kind's content.
+ - **Job queue** (e.g. BullMQ on Redis) for image generation, so jobs survive restarts
+ - **Real-time multiplayer** (cursors, presence, comments) over WebSockets, as described in the design spec
+ - **Auth and permissions** (can edit, can comment, can view)
+ - **API security headers** with Hono `secureHeaders()`
+ - **Global rate limiting:** move the counters from memory to a shared store (e.g. Redis) or Vercel's firewall rate limiting, so limits hold across Vercel instances
+ - **Content Security Policy and security headers** on the client (set in `vercel.json`): CSP limits where scripts, styles and images can load from, plus HSTS, `X-Content-Type-Options`, `Referrer-Policy` and frame protection
+ - **Restrict CORS** to the live client's domain (read allowed origins from an env var) for deployed environments
+ - **CI/CD pipeline** (e.g. GitHub Actions) running E2E tests on pull requests, along with lint, type check and unit tests, since local git hooks can be skipped
+ - **Zustand** for client UI state (camera, selection) if it grows beyond local React hooks. Alternatives include Context API and Jotai.
+ - **Storybook** for browsing tile states in isolation as the component library grows
+ - **GraphQL** if clients start needing flexible, nested queries across inlays, clusters and tiles
