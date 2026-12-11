@@ -1,5 +1,8 @@
 import type { InlayDetail } from "@inlay/shared";
 
+/** Tiles whose first generation fails ("Generation timed out"); a retry succeeds. */
+export const failOnFirstAttempt: ReadonlySet<string> = new Set(["chamber-plate-02"]);
+
 /**
  * The "Descent" scene from the design handoff (specs/inlay-spec.md, 03. Reference canvas).
  * Image URLs are null until real images are added with the canvas.

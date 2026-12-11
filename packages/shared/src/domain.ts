@@ -108,3 +108,9 @@ export const GenerationJobSchema = z.object({
   error: z.string().optional(),
 });
 export type GenerationJob = z.infer<typeof GenerationJobSchema>;
+
+/** Body of POST /api/tiles/:id/generate. A retry names the failed job it replaces. */
+export const GenerateRequestSchema = z.object({
+  retryOf: IdSchema.optional(),
+});
+export type GenerateRequest = z.infer<typeof GenerateRequestSchema>;
