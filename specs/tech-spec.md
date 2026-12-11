@@ -11,7 +11,11 @@ Technical decisions for the build. The visual and interaction design lives in [i
 - Root `package.json` is `private: true` with `"workspaces": ["packages/*"]`.
 - `npm run dev` at the root starts api and client together (`concurrently`).
 - Root check scripts: `lint` (ESLint), `format` (Prettier), `typecheck` (`tsc` across packages).
-- Root test scripts: `test` (all), `test:client` (`npm test -w client`), `test:api` (`npm test -w api`), `test:coverage`, `test:e2e` (Playwright).
+- Packages are named `@inlay/client`, `@inlay/api`, `@inlay/shared` and `@inlay/e2e` (Playwright, which tests client and api together).
+- `shared` is consumed as TypeScript source (no build step); Vite and tsx compile it, and tsup inlines it into the api build.
+- **TypeScript 6.0**, pinned with `~6.0.3`: TypeScript 7 is out, but typescript-eslint supports only up to 6.0.
+- npm 11 blocks dependency install scripts until approved; `allowScripts` in the root `package.json` approves `esbuild` and `fsevents`.
+- Root test scripts: `test` (all), `test:client` (`npm test -w @inlay/client`), `test:api` (`npm test -w @inlay/api`), `test:coverage`, `test:e2e` (Playwright).
 - Node 26, pinned so all developers match: `.nvmrc` contains `26`, root `package.json` has `"engines": { "node": ">=26 <27" }`, and `.npmrc` sets `engine-strict=true` so `npm install` fails on other versions.
 - Ports: client on 5173 (Vite default), api on 3000 (Hono default). The client calls the api directly (URL from `VITE_API_URL`).
 
@@ -37,7 +41,8 @@ Technical decisions for the build. The visual and interaction design lives in [i
 - **Pino** structured JSON logging, with Hono `requestId()` on each request.
 - Central error handler with one error shape: `{ error: { code, message, requestId, details? } }`. Status codes: 400 (Zod validation, field errors in `details`), 404, 429, 500 (generic message, full error logged). A failed generation job is a `failed` job status, not an HTTP error.
 - Rate limiting per client IP (read from `x-forwarded-for` behind Vercel's proxy) with `hono-rate-limiter`: 100 requests/min overall, 10/min for `POST /api/tiles/:id/generate`. Returns `429` with `Retry-After`; the client shows a message. In-memory counters, so limits are per Vercel instance for now. Limits are configurable and turned off in unit and E2E tests, like the mock latency.
-- CORS via Hono's `cors()` middleware, allowing the local client origin (`http://localhost:5173`). Next step: read allowed origins from an env var for deployed environments.
+- CORS via Hono's `cors()` middleware. Allowed origins come from `CORS_ORIGINS` (comma-separated), defaulting to the local client (`http://localhost:5173`).
+- `createApp()` in `app.ts` builds the app without starting a server. `server.ts` runs it on Node locally; a Vercel entry will reuse it, so either Vercel layout stays possible.
 - In-memory data behind a repository interface, so a real database can replace it later.
 - Mock behavior (latency, random failure rate) is configurable. Random failures are off by default.
 - Seeded failure demo: the tile "Chamber: plate 02 (fails once, retry works)" (named after the design's Generation Lifecycle example, with the hint added so reviewers know the failure is intentional) fails its first generation with "Generation timed out" and succeeds on retry. Tests use it for the failure path instead of randomness.
@@ -60,6 +65,8 @@ All unit and component tests use Vitest. Tests live in `__tests__/` folders next
 | E2E | Playwright | Full flows through the real client and api |
 
 Drag, pan and extrude are left to Playwright, since jsdom has no real layout or pointer events.
+
+Playwright runs in the locally installed Google Chrome (`channel: "chrome"`), so setup needs no browser download. Chrome must be installed (macOS, Windows or Linux x64).
 
 ### Coverage
 
@@ -109,5 +116,4 @@ Husky at the repo root.
 
 ## Open questions
 
-- Playwright location: inside `packages/client` or its own `packages/e2e`.
 - Vercel layout: one project (client and api on the same domain) or two projects (separate domains, so production CORS is needed at launch).

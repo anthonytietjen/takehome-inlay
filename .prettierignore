@@ -1,0 +1,10 @@
+# Docs are formatted by hand
+**/*.md
+
+package-lock.json
+.local
+**/dist
+**/coverage
+**/test-results
+**/playwright-report
+specs/design-assets
