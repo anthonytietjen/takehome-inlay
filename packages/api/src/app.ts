@@ -4,11 +4,12 @@ import { Scalar } from "@scalar/hono-api-reference";
 import { cors } from "hono/cors";
 import { requestId } from "hono/request-id";
 import { config } from "./config";
-import { seedInlays } from "./data/seed";
+import { failOnFirstAttempt, seedInlays } from "./data/seed";
 import { logger } from "./logger";
 import { mockLatency } from "./middleware/mockLatency";
 import { rateLimit } from "./middleware/rateLimit";
 import { InMemoryInlayRepository, type InlayRepository } from "./repos/inlayRepository";
+import { generationRoutes, type GenerationOptions } from "./routes/generation";
 import { healthRoutes } from "./routes/health";
 import { inlayRoutes } from "./routes/inlays";
 import type { AppEnv } from "./types";
@@ -20,10 +21,14 @@ export type AppDependencies = {
   latency?: LatencyRange;
   /** Requests per minute per client IP, or false for no limit. Defaults to the env config. */
   rateLimitPerMinute?: number | false;
+  /** Generation requests per minute per client IP, or false for no limit. */
+  generateLimitPerMinute?: number | false;
+  /** Job timing, failure rate and clock. Defaults to the env config. */
+  generation?: Partial<GenerationOptions>;
 };
 
 /** Routes that serve mock data, so they get the simulated delay. Health and docs stay fast. */
-const DATA_ROUTES = ["/api/inlays/*"];
+const DATA_ROUTES = ["/api/inlays/*", "/api/tiles/*", "/api/jobs/*"];
 
 /**
  * Builds the Hono app without starting a server, so the same app runs under
@@ -34,6 +39,8 @@ export function createApp({
   inlayRepo = new InMemoryInlayRepository(seedInlays),
   latency = config.mockLatency,
   rateLimitPerMinute = config.rateLimit.enabled ? config.rateLimit.perMinute : false,
+  generateLimitPerMinute = config.rateLimit.enabled ? config.rateLimit.generatePerMinute : false,
+  generation = {},
 }: AppDependencies = {}) {
   const app = new OpenAPIHono<AppEnv>({
     // Invalid requests get the shared error shape instead of Zod's default response.
@@ -69,10 +76,23 @@ export function createApp({
   });
 
   if (rateLimitPerMinute !== false) app.use("/api/*", rateLimit({ limit: rateLimitPerMinute }));
+  // Generation is the expensive call, so it gets its own, tighter limit.
+  if (generateLimitPerMinute !== false) {
+    app.use("/api/tiles/:id/generate", rateLimit({ limit: generateLimitPerMinute }));
+  }
   for (const path of DATA_ROUTES) app.use(path, mockLatency(latency));
 
   app.route("/", healthRoutes);
   app.route("/", inlayRoutes(inlayRepo));
+  app.route(
+    "/",
+    generationRoutes(inlayRepo, {
+      durationMs: config.generationMs,
+      failureRate: config.failureRate,
+      failOnFirstAttempt,
+      ...generation,
+    }),
+  );
 
   app.doc31("/api/openapi.json", {
     openapi: "3.1.0",

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IdSchema, InlayDetailSchema } from "./domain";
+import { GenerateRequestSchema, GenerationJobSchema, IdSchema, InlayDetailSchema } from "./domain";
 import { HealthResponseSchema } from "./schemas";
 
 export type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE";
@@ -13,6 +13,8 @@ export type Endpoint<
   /** Express-style path, e.g. "/api/inlays/:id". */
   path: string;
   params?: TParams;
+  /** JSON request body, for POST and PATCH. */
+  body?: z.ZodType;
   response: TResponse;
 };
 
@@ -28,5 +30,18 @@ export const endpoints = {
     path: "/api/inlays/:id",
     params: z.object({ id: IdSchema }),
     response: InlayDetailSchema,
+  },
+  generateTile: {
+    method: "POST",
+    path: "/api/tiles/:id/generate",
+    params: z.object({ id: IdSchema }),
+    body: GenerateRequestSchema,
+    response: GenerationJobSchema,
+  },
+  getJob: {
+    method: "GET",
+    path: "/api/jobs/:id",
+    params: z.object({ id: IdSchema }),
+    response: GenerationJobSchema,
   },
 } as const satisfies Record<string, Endpoint>;

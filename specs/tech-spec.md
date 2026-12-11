@@ -43,6 +43,8 @@ Endpoints so far:
 |---|---|---|
 | GET | `/api/health` | Health check |
 | GET | `/api/inlays/:id` | The inlay with all of its clusters and tiles (`InlayDetail`) |
+| POST | `/api/tiles/:id/generate` | Starts a generation job for an image tile (`202`, job queued). Optional body `{ retryOf }` names the failed job being retried |
+| GET | `/api/jobs/:id` | The job's status and progress |
 
 ## API
 
@@ -56,8 +58,11 @@ Endpoints so far:
 - In-memory data behind a repository interface (`repos/`), so a real database can replace it later. `createApp()` takes the repository as a dependency, so tests can pass in their own data. Reads return copies, so callers can't change stored data.
 - Seed data (`data/seed.ts`) is the design's "Descent: concept board" scene: one cluster with all four tile kinds, plus the floating failure demo tile. Image URLs are null until real images are added with the canvas.
 - Mock latency (`middleware/mockLatency.ts`) applies to data routes only, so the health check and docs stay fast. `MOCK_LATENCY_MS` takes a range (`200-800`, the default), a fixed delay or `0`. `createApp()` options override latency and the rate limit, so tests can turn them on with small values.
+- **Generation jobs are stateless.** Vercel functions can't run timers after they respond, and polls may reach different instances. So a job's id encodes its tile, start time and planned outcome (`job-<tileId>-<startedAt base 36>-<ok|fail>`), and its status is worked out from the time since it started: queued for the first 20% of `MOCK_GENERATION_MS`, then refining with progress to 100, then done. A failing job stops at 60% with "Generation timed out". The outcome is decided when the job starts (seeded failure tile or `MOCK_FAILURE_RATE`).
+- Only image tiles can be generated (`400 NOT_AN_IMAGE_TILE` otherwise). A retry passes the failed job's id as `retryOf`; it must be a failed job for the same tile (`400 INVALID_RETRY`).
+- Not built yet: generated images (a done job doesn't change the tile) and blocking a second job while one is running. Both need shared state, so they come with a real store.
 - Mock behavior (latency, random failure rate) is configurable. Random failures are off by default.
-- Seeded failure demo: the tile "Chamber: plate 02 (fails once, retry works)" (named after the design's Generation Lifecycle example, with the hint added so reviewers know the failure is intentional) fails its first generation with "Generation timed out" and succeeds on retry. Tests use it for the failure path instead of randomness.
+- Seeded failure demo: the tile "Chamber: plate 02 (fails once, retry works)" (named after the design's Generation Lifecycle example, with the hint added so reviewers know the failure is intentional) fails its first generation with "Generation timed out" and succeeds on retry (a request with `retryOf`), with no stored state, so it works the same on any Vercel instance. Tests use it for the failure path instead of randomness.
 
 ## Client
 

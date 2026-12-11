@@ -194,7 +194,7 @@ The OpenAPI spec is generated from the shared Zod schemas, so the docs always ma
 The api serves realistic mock data from memory and simulates a slow backend, so the client's loading and error states can be seen:
 
 - **Latency:** data requests wait 200 to 800ms. The health check and docs respond right away.
-- **Generation:** an image job goes from queued to refining (progress climbs over a few seconds) to done.
+- **Generation:** an image job goes from queued to refining (progress climbs over about 4 seconds) to done. Jobs are worked out from their start time, so they need no background timers and any Vercel instance can answer a poll.
 - **Failure demo:** generating on the seeded tile **Chamber: plate 02 (fails once, retry works)** fails the first time with "Generation timed out", showing the Needs You state and Retry button from the design. Retry succeeds. Other generations succeed unless random failures are turned on.
 
 ### Environment Variables
@@ -203,6 +203,7 @@ The api serves realistic mock data from memory and simulates a slow backend, so 
 |---|---|---|---|
 | `PORT` | api | `3000` | Port the api listens on |
 | `MOCK_LATENCY_MS` | api | `200-800` | Simulated delay on data requests: a range (`200-800`), a fixed delay (`300`) or `0` for none |
+| `MOCK_GENERATION_MS` | api | `4000` | How long a generation job takes, start to finish |
 | `MOCK_FAILURE_RATE` | api | `0` | Share of generation jobs that fail at random, e.g. `0.15`. Off by default; the seeded failure demo works either way |
 | `RATE_LIMIT_ENABLED` | api | `true` | Turns rate limiting off for tests |
 | `CORS_ORIGINS` | api | `http://localhost:5173` | Comma-separated origins allowed to call the api |
