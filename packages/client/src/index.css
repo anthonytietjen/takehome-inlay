@@ -855,7 +855,19 @@ p {
 }
 
 .canvas .tile,
-.canvas .cluster-label {
+/* A cluster moves as one body, dragged by its label; a floating tile by its header. */
+.canvas .cluster-label,
+.canvas > .tile .tile-head {
+  cursor: grab;
+}
+
+.canvas .cluster-label:active,
+.canvas > .tile .tile-head:active {
+  cursor: grabbing;
+}
+
+[data-tier="Read-only"] .canvas > .tile .tile-head,
+[data-tier="Blueprint"] .canvas > .tile .tile-head {
   cursor: auto;
 }
 

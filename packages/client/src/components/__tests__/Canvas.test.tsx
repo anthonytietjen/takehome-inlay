@@ -92,4 +92,23 @@ describe("Canvas keyboard", () => {
     press(document.body, "z", { metaKey: true });
     expect(screen.getByTestId("filament")).toBeInTheDocument();
   });
+
+  it("moves a cluster with ⇧ + arrow, undoes it, and springs back from a blocked move", async () => {
+    await open();
+    const beats = tile("Beats");
+    const left = () => parseFloat(beats.closest<HTMLElement>(".cluster")!.style.left);
+    const before = left();
+    press(beats, "ArrowLeft", { shiftKey: true });
+    expect(left()).toBe(before - 30);
+    expect(toast()).toHaveTextContent("Moved Cluster one");
+    press(document.body, "z", { metaKey: true });
+    expect(left()).toBe(before);
+    expect(toast()).toHaveTextContent("Moved back Cluster one");
+
+    // The floating plate sits to the right of the cluster: pushing it left lands on it.
+    const plate = tile("Floating plate");
+    for (let i = 0; i < 40 && !toast()?.textContent?.includes("No room"); i++)
+      press(plate, "ArrowLeft", { shiftKey: true });
+    expect(toast()).toHaveTextContent("No room there");
+  });
 });

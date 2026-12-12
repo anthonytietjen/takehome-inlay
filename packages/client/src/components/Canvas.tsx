@@ -20,6 +20,7 @@ import { CanvasTierContext } from "../hooks/useCanvasTier";
 import { useCamera } from "../hooks/useCamera";
 import {
   AutostartContext,
+  isPending,
   LaidTileIdsContext,
   type Change,
   type LaidTiles,
@@ -43,6 +44,7 @@ import { CameraReadout } from "./CameraReadout";
 import { ExtrudeBeads, ExtrudeGhost, ExtrudePicker } from "./Extrude";
 import { DockingPorts, FilamentLayer, type FilamentDraft } from "./Filaments";
 import { linkBetween, type Port } from "../utils/filaments";
+import { blocked, bodyOf, MOVE_STEP, shifted } from "../utils/move";
 import { FirstRun } from "./FirstRun";
 import { Omnibar, type SearchChoice } from "./Omnibar";
 import { RadialMenu } from "./RadialMenu";
@@ -97,6 +99,8 @@ function describe(change: Change, undone: boolean, titleOf: (id: string) => stri
     }
     case "remove":
       return `${undone ? "Restored" : "Deleted"} ${change.tile.title}`;
+    case "move":
+      return `${undone ? "Moved back" : "Moved"} ${change.name}`;
     case "link":
       return undone ? cut(change.link) : linked(change.link);
     case "unlink":
@@ -124,9 +128,26 @@ export function Canvas({
   searchOpen?: boolean;
   onSearchOpenChange?: (open: boolean) => void;
 }) {
+  // A body being dragged: its tile ids and how far it has come, in canvas pixels.
+  const [moving, setMoving] = useState<{ ids: Set<string>; dx: number; dy: number } | null>(null);
+  /** The tiles where they rest: seeded and laid, less deletions, with moves applied. */
+  const placed = useMemo(
+    () =>
+      [...detail.tiles.filter((t) => !laid.removed.has(t.id)), ...laid.tiles].map((t) => {
+        const at = laid.moved[t.id];
+        return at ? { ...t, ...at } : t;
+      }),
+    [detail.tiles, laid.moved, laid.removed, laid.tiles],
+  );
+  /** The tiles as drawn: a dragged body follows the pointer. */
   const tiles = useMemo(
-    () => [...detail.tiles.filter((t) => !laid.removed.has(t.id)), ...laid.tiles],
-    [detail.tiles, laid.removed, laid.tiles],
+    () =>
+      moving
+        ? placed.map((t) =>
+            moving.ids.has(t.id) ? { ...t, x: t.x + moving.dx, y: t.y + moving.dy } : t,
+          )
+        : placed,
+    [placed, moving],
   );
   const clusters = useMemo(
     () => [...detail.clusters, ...laid.clusters],
@@ -299,9 +320,57 @@ export function Canvas({
     if (longPress.current) window.clearTimeout(longPress.current.timer);
     longPress.current = null;
   };
+  /**
+   * Moves a body (spec: "the cluster moves as one body") by dx, dy canvas pixels, or
+   * springs it back if it would land on another. One step on the undo stack.
+   */
+  const moveBody = (members: Tile[], name: string, dx: number, dy: number) => {
+    if (members.length === 0 || (Math.round(dx) === 0 && Math.round(dy) === 0)) return;
+    if (blocked(members, dx, dy, placed)) {
+      setNotice({ text: "No room there" });
+      return;
+    }
+    laid.move(name, shifted(members, 0, 0), shifted(members, dx, dy));
+    setNotice({ text: `Moved ${name}`, undo: true });
+  };
+
+  /** The body a press starts to drag: a cluster by its label, a floating tile by its header. */
+  const grabbed = (target: Element): { members: Tile[]; name: string } | null => {
+    if (tier !== "Interactive" && !target.closest(".cluster-label")) return null;
+    const clusterId = target.closest<HTMLElement>("[data-cluster-id]")?.dataset.clusterId;
+    if (clusterId && target.closest(".cluster-label")) {
+      const cluster = clusters.find((c) => c.id === clusterId);
+      const members = placed.filter((t) => t.clusterId === clusterId);
+      return cluster && members.length > 0 ? { members, name: cluster.name } : null;
+    }
+    if (!target.closest(".tile-head") || target.closest("button, input, a")) return null;
+    const id = target.closest<HTMLElement>("[data-tile-id]")?.dataset.tileId;
+    const tile = placed.find((t) => t.id === id);
+    return tile && tile.clusterId === null && !isPending(tile)
+      ? { members: [tile], name: tile.title }
+      : null;
+  };
+  const drag = useRef<{
+    members: Tile[];
+    name: string;
+    x: number;
+    y: number;
+    dx: number;
+    dy: number;
+    live: boolean;
+  } | null>(null);
+
   const pointerHandlers = {
     ...handlers,
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      const body = e.button === 0 && camera ? grabbed(e.target as Element) : null;
+      if (body) {
+        // No text selection while a body is dragged.
+        e.preventDefault();
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        drag.current = { ...body, x: e.clientX, y: e.clientY, dx: 0, dy: 0, live: false };
+        return;
+      }
       handlers.onPointerDown(e);
       cancelLongPress();
       if (e.pointerType !== "touch" || (e.target as Element).closest(NO_MENU)) return;
@@ -316,15 +385,33 @@ export function Canvas({
       };
     },
     onPointerMove: (e: PointerEvent<HTMLElement>) => {
+      const d = drag.current;
+      if (d && camera) {
+        if (!d.live && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 3) return;
+        d.live = true;
+        d.dx = (e.clientX - d.x) / camera.zoom;
+        d.dy = (e.clientY - d.y) / camera.zoom;
+        setMoving({ ids: new Set(d.members.map((t) => t.id)), dx: d.dx, dy: d.dy });
+        return;
+      }
       handlers.onPointerMove(e);
       const p = longPress.current;
       if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) cancelLongPress();
     },
     onPointerUp: (e: PointerEvent<HTMLElement>) => {
+      const d = drag.current;
+      if (d) {
+        drag.current = null;
+        setMoving(null);
+        if (d.live) moveBody(d.members, d.name, d.dx, d.dy);
+        return;
+      }
       handlers.onPointerUp(e);
       cancelLongPress();
     },
     onPointerCancel: (e: PointerEvent<HTMLElement>) => {
+      drag.current = null;
+      setMoving(null);
       handlers.onPointerCancel(e);
       cancelLongPress();
     },
@@ -528,6 +615,18 @@ export function Canvas({
       e.preventDefault();
       return;
     }
+    if (e.shiftKey && direction && from) {
+      // ⇧ + arrow moves the tile's body one grid step: its cluster, or itself when floating.
+      if (tier === "Interactive" && !isPending(from)) {
+        const resting = placed.find((t) => t.id === from.id) ?? from;
+        const members = bodyOf(resting, placed);
+        const name = clusters.find((c) => c.id === from.clusterId)?.name ?? from.title;
+        const step = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[direction];
+        moveBody(members, name, step[0]! * MOVE_STEP, step[1]! * MOVE_STEP);
+      }
+      e.preventDefault();
+      return;
+    }
     if (e.altKey) {
       // ⌥ + arrow extrudes that way (spec 12). A blocked side does nothing.
       const side = ARROW_SIDES[e.key];
@@ -606,10 +705,11 @@ export function Canvas({
                   if (members.length === 0) return null;
                   const bed = boundsOf(members, CLUSTER_PADDING);
                   return (
-                    <div key={cluster.id}>
+                    <div key={cluster.id} data-cluster-id={cluster.id}>
                       <div
                         className="cluster-label"
                         data-testid="cluster-label"
+                        title="Drag to move the cluster"
                         style={{ left: bed.x, top: bed.y - LABEL_OFFSET }}
                       >
                         <Grip />
