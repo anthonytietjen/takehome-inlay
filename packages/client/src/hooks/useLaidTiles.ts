@@ -41,9 +41,21 @@ const StoredSchema = z.object({
   links: z.array(LinkSchema).default([]),
   /** Seeded filaments cut on this inlay. */
   unlinked: z.array(z.string()).default([]),
+  /** Where moved tiles now sit, by tile id. */
+  moved: z.record(z.string(), z.object({ x: z.number(), y: z.number() })).default({}),
 });
 type Edits = z.infer<typeof StoredSchema>;
-const NOTHING: Edits = { clusters: [], tiles: [], removed: [], links: [], unlinked: [] };
+const NOTHING: Edits = {
+  clusters: [],
+  tiles: [],
+  removed: [],
+  links: [],
+  unlinked: [],
+  moved: {},
+};
+
+/** A tile's position, before or after a move. */
+export type Placement = { id: string; x: number; y: number };
 
 /** The edits made to this inlay earlier, from the browser. Anything unreadable is dropped. */
 function load(inlayId: string): Edits {
@@ -62,7 +74,8 @@ export type Change =
   | { kind: "add"; clusters: Cluster[]; tiles: Tile[] }
   | { kind: "remove"; tile: Tile; laid: boolean }
   | { kind: "link"; link: Link }
-  | { kind: "unlink"; link: Link; seeded: boolean };
+  | { kind: "unlink"; link: Link; seeded: boolean }
+  | { kind: "move"; name: string; before: Placement[]; after: Placement[] };
 
 /** Marks a draft's ids as pending, cluster links included. */
 function asPending({ clusters, tiles }: LaidStarter): LaidStarter {
@@ -109,6 +122,10 @@ export type LaidTiles = {
   link: (from: string, to: string) => Link;
   /** Cuts a filament, drawn or seeded. */
   unlink: (link: Link) => void;
+  /** Where moved tiles sit now, by tile id. */
+  moved: Readonly<Record<string, { x: number; y: number }>>;
+  /** Moves tiles (a cluster or one tile, named for the notice) from one placement to another. */
+  move: (name: string, before: Placement[], after: Placement[]) => void;
   /** Deletes a tile: a laid one goes, a seeded one is hidden. */
   remove: (tile: Tile) => void;
   /** Undoes the last layout change, returning it (or null when there's none). */
@@ -140,12 +157,14 @@ export function useLaidTiles(inlayId: string): LaidTiles {
       removed: laid.removed,
       links: laid.links,
       unlinked: laid.unlinked,
+      moved: laid.moved,
     };
     if (
       confirmed.tiles.length === 0 &&
       confirmed.removed.length === 0 &&
       confirmed.links.length === 0 &&
-      confirmed.unlinked.length === 0
+      confirmed.unlinked.length === 0 &&
+      Object.keys(confirmed.moved).length === 0
     )
       localStorage.removeItem(storageKey(inlayId));
     else localStorage.setItem(storageKey(inlayId), JSON.stringify(confirmed));
@@ -256,6 +275,14 @@ export function useLaidTiles(inlayId: string): LaidTiles {
         );
         return;
       }
+      case "move": {
+        const to = forwards ? change.after : change.before;
+        setLaid((all) => ({
+          ...all,
+          moved: { ...all.moved, ...Object.fromEntries(to.map(({ id, x, y }) => [id, { x, y }])) },
+        }));
+        return;
+      }
       case "link":
       case "unlink": {
         const { link } = change;
@@ -284,7 +311,11 @@ export function useLaidTiles(inlayId: string): LaidTiles {
     removed,
     links: laid.links,
     unlinked,
+    moved: laid.moved,
+    move: (name: string, before: Placement[], after: Placement[]) =>
+      perform({ kind: "move", name, before, after }),
     edited:
+      Object.keys(laid.moved).length > 0 ||
       laid.tiles.length > 0 ||
       laid.removed.length > 0 ||
       laid.links.length > 0 ||
@@ -327,6 +358,7 @@ export function useLaidTiles(inlayId: string): LaidTiles {
         removed: [],
         links: [],
         unlinked: [],
+        moved: {},
       }));
     }, []),
   };
