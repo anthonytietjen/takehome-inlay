@@ -11,7 +11,7 @@ function renderMenu() {
 }
 
 describe("RadialMenu", () => {
-  it("shows six petals, with Comment and Frame disabled, and focuses the first", () => {
+  it("shows six petals, with Frame disabled, and focuses the first", () => {
     renderMenu();
     const items = screen.getAllByRole("menuitem");
     expect(items.map((i) => i.textContent)).toEqual([
@@ -22,7 +22,8 @@ describe("RadialMenu", () => {
       "Comment",
       "Frame",
     ]);
-    expect(screen.getByRole("menuitem", { name: "Comment" })).toBeDisabled();
+    expect(screen.getByRole("menuitem", { name: "Comment" })).toBeEnabled();
+    expect(screen.getByRole("menuitem", { name: "Frame" })).toBeDisabled();
     expect(screen.getByRole("menuitem", { name: "Frame" })).toBeDisabled();
     expect(screen.getByRole("menuitem", { name: "Image tile" })).toHaveFocus();
   });
@@ -35,14 +36,17 @@ describe("RadialMenu", () => {
 
   it("moves between enabled petals with the arrow keys, wrapping round", async () => {
     const { onPick } = renderMenu();
+    // Frame is disabled, so the last enabled petal is Comment.
     await userEvent.keyboard("{ArrowUp}");
-    expect(screen.getByRole("menuitem", { name: "Deck tile" })).toHaveFocus();
+    expect(screen.getByRole("menuitem", { name: "Comment" })).toHaveFocus();
     await userEvent.keyboard("{ArrowRight}");
     expect(screen.getByRole("menuitem", { name: "Image tile" })).toHaveFocus();
     await userEvent.keyboard("{End}");
-    expect(screen.getByRole("menuitem", { name: "Deck tile" })).toHaveFocus();
+    expect(screen.getByRole("menuitem", { name: "Comment" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(onPick).toHaveBeenLastCalledWith("comment");
     await userEvent.keyboard("{Home}{ArrowDown}{Enter}");
-    expect(onPick).toHaveBeenCalledWith("thought");
+    expect(onPick).toHaveBeenLastCalledWith("thought");
   });
 
   it("closes on Esc, Tab, a click outside or another right-click", async () => {

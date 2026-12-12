@@ -2,6 +2,7 @@ import {
   STARTER_NAMES,
   type InlayDetail,
   type Starter,
+  type Comment,
   type Link,
   type Tile,
   type TileKind,
@@ -47,7 +48,8 @@ import { linkBetween, type Port } from "../utils/filaments";
 import { blocked, bodyOf, MOVE_STEP, shifted } from "../utils/move";
 import { FirstRun } from "./FirstRun";
 import { Omnibar, type SearchChoice } from "./Omnibar";
-import { RadialMenu } from "./RadialMenu";
+import { RadialMenu, type PetalPick } from "./RadialMenu";
+import { CommentCard, CommentPin, ME } from "./Comments";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { TileCard } from "./TileCard";
 
@@ -64,7 +66,10 @@ const position = ({ x, y, w, h }: Rect) => ({ left: x, top: y, width: w, height:
 const FOCUSABLE = "button:not(:disabled), input:not(:disabled), a[href]";
 
 /** Right-clicks and long-presses on these don't open the radial menu. */
-const NO_MENU = ".tile, .cluster-label, button, input, a";
+/** The open card's id while a new comment has no thread yet. */
+const DRAFT = "draft";
+
+const NO_MENU = ".tile, .cluster-label, .comment-card, button, input, textarea, a";
 /** A touch held this long without moving opens the radial menu (phones have no right-click). */
 const LONG_PRESS_MS = 500;
 
@@ -101,6 +106,10 @@ function describe(change: Change, undone: boolean, titleOf: (id: string) => stri
       return `${undone ? "Restored" : "Deleted"} ${change.tile.title}`;
     case "move":
       return `${undone ? "Moved back" : "Moved"} ${change.name}`;
+    case "comment":
+      return undone ? "Took back the comment" : "Put back the comment";
+    case "resolve":
+      return undone ? "Reopened the comment" : "Resolved the comment";
     case "link":
       return undone ? cut(change.link) : linked(change.link);
     case "unlink":
@@ -167,6 +176,15 @@ export function Canvas({
     (FilamentDraft & { from: Tile; target: Tile | null; viaKeyboard: boolean }) | null
   >(null);
   const [pulseId, setPulseId] = useState<string | null>(null);
+  // Comments (spec 10): the open thread's id (or DRAFT), and where a new one is pinned.
+  const [openComment, setOpenComment] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
+  const threads = useMemo(() => {
+    const edited = new Map(laid.threads.map((t) => [t.id, t]));
+    const seeded = detail.comments.map((t) => edited.get(t.id) ?? t);
+    const started = laid.threads.filter((t) => !detail.comments.some((c) => c.id === t.id));
+    return [...seeded, ...started].filter((t) => !laid.resolved.has(t.id));
+  }, [detail.comments, laid.threads, laid.resolved]);
   const links = useMemo(() => {
     const ids = new Set(tiles.map((t) => t.id));
     return [...detail.links.filter((l) => !laid.unlinked.has(l.id)), ...laid.links].filter(
@@ -274,9 +292,15 @@ export function Canvas({
     };
   };
 
-  const pick = async (kind: TileKind) => {
+  const pick = async (kind: PetalPick) => {
     if (!menu) return;
     setMenu(null);
+    if (kind === "comment") {
+      // A pin at the point, with its card open for the first message.
+      setDraft(menu.canvas);
+      setOpenComment(DRAFT);
+      return;
+    }
     const tile = await laid.lay(kind, menu.canvas);
     // From the keyboard, carry on from the new tile.
     if (tile && menu.viaKeyboard) requestAnimationFrame(() => focusTile(tile.id));
@@ -503,6 +527,44 @@ export function Canvas({
     setNotice({
       text: `Linking from ${from.title}: arrow keys pick a tile, Enter links, Esc cancels`,
     });
+  };
+
+  /** Closes the open comment card; an unsent new comment goes with it. */
+  const closeComment = () => {
+    const id = openComment;
+    setOpenComment(null);
+    setDraft(null);
+    if (id && id !== DRAFT)
+      requestAnimationFrame(() =>
+        viewportRef.current
+          ?.querySelector<HTMLElement>(`[data-comment-id="${CSS.escape(id)}"]`)
+          ?.focus({ preventScroll: true }),
+      );
+  };
+
+  /** Sends a message: the first one starts the thread (an undo step), later ones reply. */
+  const postComment = (text: string) => {
+    const open = threads.find((t) => t.id === openComment);
+    if (open) {
+      laid.reply(open, ME, text);
+      return;
+    }
+    if (!draft) return;
+    const now = new Date();
+    const id = `comment-${now.getTime().toString(36)}`;
+    laid.comment({
+      id,
+      ...draft,
+      messages: [{ id: `${id}-1`, author: ME, text, at: now.toISOString() }],
+    });
+    setDraft(null);
+    setOpenComment(id);
+  };
+
+  const resolveComment = (thread: Comment) => {
+    laid.resolve(thread);
+    setOpenComment(null);
+    setNotice({ text: "Resolved the comment", undo: true });
   };
 
   /** Undo and redo say what they did; a tile that comes back gets focus. */
@@ -733,6 +795,53 @@ export function Canvas({
                   <PlacedTile key={tile.id} tile={tile} origin={{ x: 0, y: 0, w: 0, h: 0 }} />
                 ))}
                 <FilamentLayer links={links} tiles={tiles} draft={linking} pulseId={pulseId} />
+                {threads.map((t) => (
+                  <CommentPin
+                    key={t.id}
+                    at={t}
+                    commentId={t.id}
+                    label={`Comment by ${t.messages[0]!.author}: ${t.messages[0]!.text.slice(0, 60)}`}
+                    open={openComment === t.id}
+                    onToggle={() => (openComment === t.id ? closeComment() : setOpenComment(t.id))}
+                  />
+                ))}
+                {draft && (
+                  <CommentPin
+                    at={draft}
+                    commentId={DRAFT}
+                    label="New comment"
+                    open
+                    onToggle={closeComment}
+                  />
+                )}
+                {(() => {
+                  const open = threads.find((t) => t.id === openComment);
+                  if (open)
+                    return (
+                      <CommentCard
+                        key={open.id}
+                        at={open}
+                        thread={open}
+                        commentId={open.id}
+                        onPost={postComment}
+                        onResolve={() => resolveComment(open)}
+                        onClose={closeComment}
+                      />
+                    );
+                  if (openComment === DRAFT && draft)
+                    return (
+                      <CommentCard
+                        key={DRAFT}
+                        at={draft}
+                        thread={null}
+                        commentId={DRAFT}
+                        onPost={postComment}
+                        onResolve={() => {}}
+                        onClose={closeComment}
+                      />
+                    );
+                  return null;
+                })()}
                 {(linking?.from ?? hoveredTile) &&
                   tier === "Interactive" &&
                   !linking?.viaKeyboard && (

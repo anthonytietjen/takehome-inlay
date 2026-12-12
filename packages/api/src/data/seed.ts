@@ -28,6 +28,22 @@ export const seedInlays: InlayDetail[] = [
     clusters: [{ id: "act-1", name: "Act I: The Descent" }],
     // The moodboard feeds the chamber plate's style.
     links: [{ id: "link-sodium-chamber", from: "sodium-and-stone", to: "chamber-plate-02" }],
+    // The thread from the design (spec 10), pinned over the shaft mouth plate.
+    comments: [
+      {
+        id: "comment-mist",
+        x: 470,
+        y: 120,
+        messages: [
+          {
+            id: "comment-mist-1",
+            author: "Jordan",
+            text: "The lamp is doing all the work here. Can we pull the mist back 20% so the headframe silhouette reads? @mara",
+            at: "2026-12-11T08:56:00.000Z",
+          },
+        ],
+      },
+    ],
     tiles: [
       {
         id: "act-1-beats",
@@ -151,5 +167,6 @@ export const seedInlays: InlayDetail[] = [
     clusters: [],
     tiles: [],
     links: [],
+    comments: [],
   },
 ];

@@ -21,9 +21,9 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
 /** A press has to move this far before it becomes a pan, so clicks and taps still work. */
 const DRAG_THRESHOLD = 3;
 /** Mouse presses on these don't pan: they're controls, or tile content. */
-const MOUSE_NO_PAN = "button, input, label, a, .tile, .cluster-label";
+const MOUSE_NO_PAN = "button, input, textarea, label, a, .tile, .cluster-label, .comment-card";
 /** Touch presses on these don't pan (sliders and buttons). Elsewhere, even on a tile, they do. */
-const TOUCH_NO_PAN = "button, input, label, a";
+const TOUCH_NO_PAN = "button, input, textarea, label, a, .comment-card";
 
 /** The parts of a key event the camera reads (React's and the DOM's both fit). */
 export type CameraKey = Pick<KeyboardEvent, "key" | "code" | "shiftKey" | "metaKey" | "ctrlKey">;

@@ -5,6 +5,21 @@ export const testInlay: InlayDetail = {
   inlay: { id: "test", name: "Test board", updatedAt: "2026-12-11T09:00:00.000Z" },
   clusters: [{ id: "c-1", name: "Cluster one" }],
   links: [{ id: "l-1", from: "t-mood", to: "t-image" }],
+  comments: [
+    {
+      id: "cm-1",
+      x: 600,
+      y: 300,
+      messages: [
+        {
+          id: "cm-1-1",
+          author: "Jordan",
+          text: "Pull the mist @mara",
+          at: "2026-12-11T08:56:00.000Z",
+        },
+      ],
+    },
+  ],
   tiles: [
     {
       id: "t-thought",

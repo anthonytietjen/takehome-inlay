@@ -8,7 +8,10 @@ const PETAL_RADIUS = 94;
 /** Keep the whole wheel this far inside the window. */
 const EDGE = 8;
 
-type Petal = { label: string; kind: TileKind | null; icon: ReactNode };
+/** What a petal lays: a tile kind, a comment pin, or nothing yet (null). */
+export type PetalPick = TileKind | "comment";
+
+type Petal = { label: string; kind: PetalPick | null; icon: ReactNode };
 
 /** Clockwise from the top, as in the reference: four tile kinds, then Comment and Frame. */
 const PETALS: Petal[] = [
@@ -53,7 +56,7 @@ const PETALS: Petal[] = [
   },
   {
     label: "Comment",
-    kind: null,
+    kind: "comment",
     icon: (
       <path
         d="M2.4 4.4a2 2 0 012-2h7.2a2 2 0 012 2v4.8a2 2 0 01-2 2H7.2L4 14v-2.8h-1.6z"
@@ -80,7 +83,7 @@ export function RadialMenu({
 }: {
   /** Where it opened, in window coordinates. */
   at: { x: number; y: number };
-  onPick: (kind: TileKind) => void;
+  onPick: (kind: PetalPick) => void;
   onClose: () => void;
 }) {
   const { ref: menuRef, onKeyDown } = useMenuKeys<HTMLDivElement>(onClose);

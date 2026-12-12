@@ -1962,3 +1962,131 @@ a:focus-visible {
     transition: none;
   }
 }
+
+/* Comments (spec 10). The pin is a 14px silver bead and the card a 296px overlay
+   beside it, both kept at screen size whatever the zoom (counter-scaled), with the
+   card offset 22px right and 12px up from the pin, as in the design. */
+.comment-pin {
+  position: absolute;
+  z-index: 4;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--veil-2), #8d93a8);
+  cursor: pointer;
+  transform: scale(calc(1 / var(--zoom, 1)));
+}
+
+.comment-pin:focus-visible,
+.comment-pin[aria-expanded="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.comment-card {
+  position: absolute;
+  z-index: 6;
+  width: 296px;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--s1);
+  box-shadow: 0 24px 64px -24px rgba(0, 0, 0, 0.8);
+  transform: scale(calc(1 / var(--zoom, 1))) translate(22px, -12px);
+  transform-origin: 0 0;
+  cursor: auto;
+}
+
+.comment-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 8px;
+}
+
+.comment-avatar {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font: 500 12px / 1 var(--font-mono);
+  color: var(--obs);
+  background: var(--ink);
+}
+
+.comment-author {
+  flex: 1;
+  font: 400 14px / 1 var(--font);
+  letter-spacing: -0.02em;
+}
+
+.comment-resolve {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: -4px -4px -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.comment-resolve:hover,
+.comment-resolve:focus-visible {
+  background: var(--veil);
+}
+
+.comment-resolve:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.comment-text {
+  margin: 0;
+  padding: 0 13px 11px;
+  font: 400 14px / 1.5 var(--font);
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.comment-text .mention {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.comment-reply {
+  padding: 0 13px 11px;
+}
+
+.comment-reply textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--veil);
+  color: var(--ink);
+  font: 400 14px / 1.15 var(--font);
+  letter-spacing: -0.02em;
+  resize: none;
+  field-sizing: content;
+  max-height: 160px;
+}
+
+.comment-reply textarea::placeholder {
+  color: var(--ink-2);
+}
+
+.comment-reply textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}

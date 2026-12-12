@@ -90,6 +90,24 @@ export const LinkSchema = z.object({
 });
 export type Link = z.infer<typeof LinkSchema>;
 
+/** One message in a comment thread. */
+export const CommentMessageSchema = z.object({
+  id: IdSchema,
+  author: z.string().min(1).max(40),
+  text: z.string().min(1).max(2000),
+  at: z.string().datetime(),
+});
+export type CommentMessage = z.infer<typeof CommentMessageSchema>;
+
+/** A comment thread (spec 10): a pin at a canvas point and its messages, oldest first. */
+export const CommentSchema = z.object({
+  id: IdSchema,
+  x: z.number(),
+  y: z.number(),
+  messages: z.array(CommentMessageSchema).min(1),
+});
+export type Comment = z.infer<typeof CommentSchema>;
+
 export const InlaySchema = z.object({
   id: IdSchema,
   name: z.string().min(1),
@@ -103,6 +121,7 @@ export const InlayDetailSchema = z.object({
   clusters: z.array(ClusterSchema),
   tiles: z.array(TileSchema),
   links: z.array(LinkSchema),
+  comments: z.array(CommentSchema),
 });
 export type InlayDetail = z.infer<typeof InlayDetailSchema>;
 
