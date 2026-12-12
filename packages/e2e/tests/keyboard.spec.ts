@@ -20,9 +20,11 @@ test.describe("keyboard", () => {
     await expect(tile(page, BEATS)).toBeVisible();
   });
 
-  test("Tab goes to the canvas, then the tiles in reading order, then the readout", async ({
+  test("Tab goes to the header's Search, the canvas, the tiles in reading order, then the readout", async ({
     page,
   }) => {
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("banner").getByRole("button", { name: /Search/ })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByTestId("canvas-ground")).toBeFocused();
 
@@ -43,7 +45,7 @@ test.describe("keyboard", () => {
   });
 
   test("tiles show a focus ring", async ({ page }) => {
-    await page.keyboard.press("Tab");
+    await page.getByTestId("canvas-ground").focus();
     await page.keyboard.press("Tab");
     await expect(tile(page, BEATS)).toBeFocused();
     await expect(tile(page, BEATS)).not.toHaveCSS("outline-style", "none");
