@@ -55,6 +55,26 @@ test.describe("canvas camera", () => {
     await expect(readout.getByTestId("coords")).not.toHaveText(coordsBefore!);
   });
 
+  test("panning selects no text or images, and leaves focus on the canvas", async ({ page }) => {
+    // A quick drag from the ground beside the cluster, up and across it.
+    const cluster = (await page.getByRole("group", { name: "Act I: The Descent" }).boundingBox())!;
+    const start = { x: cluster.x + cluster.width + 24, y: cluster.y + cluster.height - 20 };
+    expect(
+      await page.evaluate(
+        ([x, y]) => document.elementFromPoint(x!, y!)?.getAttribute("data-testid"),
+        [start.x, start.y],
+      ),
+    ).toBe("canvas-ground");
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x - 300, start.y - 340, { steps: 2 });
+    await page.mouse.up();
+
+    expect(await page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe("");
+    expect(await page.evaluate(() => window.getSelection()?.rangeCount ?? 0)).toBe(0);
+    await expect(page.getByTestId("canvas-ground")).toBeFocused();
+  });
+
   test("dragging a slider moves the slider, not the canvas", async ({ page }) => {
     const before = await tileBox(page);
     const density = page.getByRole("slider", { name: "Density" });
