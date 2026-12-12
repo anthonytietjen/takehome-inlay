@@ -11,7 +11,15 @@ import {
   type Tile,
   type TileKind,
 } from "@inlay/shared";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { z } from "zod";
 import { call } from "../utils/apiClient";
 
@@ -22,11 +30,17 @@ export const isPending = (item: { id: string }) => item.id.startsWith(PENDING);
 
 const storageKey = (inlayId: string) => `inlay:${inlayId}:laid`;
 
-const StoredSchema = z.object({ clusters: z.array(ClusterSchema), tiles: z.array(TileSchema) });
-const NOTHING: LaidStarter = { clusters: [], tiles: [] };
+const StoredSchema = z.object({
+  clusters: z.array(ClusterSchema),
+  tiles: z.array(TileSchema),
+  /** Seeded tiles deleted on this inlay. */
+  removed: z.array(z.string()).default([]),
+});
+type Edits = z.infer<typeof StoredSchema>;
+const NOTHING: Edits = { clusters: [], tiles: [], removed: [] };
 
-/** What was laid on this inlay earlier, from the browser. Anything unreadable is dropped. */
-function load(inlayId: string): LaidStarter {
+/** The edits made to this inlay earlier, from the browser. Anything unreadable is dropped. */
+function load(inlayId: string): Edits {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(storageKey(inlayId)) ?? "null");
     // The first build stored a bare list of tiles.
@@ -36,6 +50,11 @@ function load(inlayId: string): LaidStarter {
     return NOTHING;
   }
 }
+
+/** One layout change on the spatial undo stack (spec 12). */
+export type Change =
+  | { kind: "add"; clusters: Cluster[]; tiles: Tile[] }
+  | { kind: "remove"; tile: Tile; laid: boolean };
 
 /** Marks a draft's ids as pending, cluster links included. */
 function asPending({ clusters, tiles }: LaidStarter): LaidStarter {
@@ -72,17 +91,29 @@ export type LaidTiles = {
   /** True once for a laid image tile that should start generating (then false). */
   takeAutostart: (tileId: string) => boolean;
   dismissError: () => void;
-  /** Removes all laid tiles and clusters, back to the seeded inlay. */
+  /** Ids of seeded tiles that were deleted, so the canvas leaves them out. */
+  removed: ReadonlySet<string>;
+  /** Deletes a tile: a laid one goes, a seeded one is hidden. */
+  remove: (tile: Tile) => void;
+  /** Undoes the last layout change, returning it (or null when there's none). */
+  undo: () => Change | null;
+  /** Redoes the last undone change. */
+  redo: () => Change | null;
+  /** True when there's something on the canvas to reset. */
+  edited: boolean;
+  /** Removes all laid tiles and deletions, back to the seeded inlay. */
   reset: () => void;
 };
 
 /**
- * Tiles and clusters the user laid on an inlay. The mock api has no database, so they
- * are kept in the browser (localStorage) and survive a reload; the api validates and
- * stamps each one.
+ * The user's layout edits to an inlay: tiles and clusters they laid, and seeded tiles
+ * they deleted, with a spatial undo stack (spec 12). The mock api has no database, so
+ * edits are kept in the browser (localStorage) and survive a reload; the api validates
+ * and stamps each laid tile. The undo stack lasts the session.
  */
 export function useLaidTiles(inlayId: string): LaidTiles {
-  const [laid, setLaid] = useState<LaidStarter>(() => load(inlayId));
+  const [laid, setLaid] = useState<Edits>(() => load(inlayId));
+  const history = useRef<{ undo: Change[]; redo: Change[] }>({ undo: [], redo: [] });
   const [error, setError] = useState<string | null>(null);
   const autostart = useRef(new Set<string>());
 
@@ -90,8 +121,10 @@ export function useLaidTiles(inlayId: string): LaidTiles {
     const confirmed = {
       clusters: laid.clusters.filter((c) => !isPending(c)),
       tiles: laid.tiles.filter((t) => !isPending(t)),
+      removed: laid.removed,
     };
-    if (confirmed.tiles.length === 0) localStorage.removeItem(storageKey(inlayId));
+    if (confirmed.tiles.length === 0 && confirmed.removed.length === 0)
+      localStorage.removeItem(storageKey(inlayId));
     else localStorage.setItem(storageKey(inlayId), JSON.stringify(confirmed));
   }, [inlayId, laid]);
 
@@ -104,21 +137,29 @@ export function useLaidTiles(inlayId: string): LaidTiles {
     ) => {
       const pending = asPending(draft);
       const ids = new Set([...pending.clusters, ...pending.tiles].map((x) => x.id));
-      const without = (all: LaidStarter) => ({
+      const without = (all: Edits) => ({
+        ...all,
         clusters: all.clusters.filter((c) => !ids.has(c.id)),
         tiles: all.tiles.filter((t) => !ids.has(t.id)),
       });
       setError(null);
       setLaid((all) => ({
+        ...all,
         clusters: [...all.clusters, ...pending.clusters],
         tiles: [...all.tiles, ...pending.tiles],
       }));
       try {
         const confirmed = await request();
         onConfirmed?.(confirmed);
+        // A new change clears what was undone (spec 12: the spatial stack).
+        history.current = {
+          undo: [...history.current.undo, { kind: "add", ...confirmed }],
+          redo: [],
+        };
         setLaid((all) => {
           const rest = without(all);
           return {
+            ...rest,
             clusters: [...rest.clusters, ...confirmed.clusters],
             tiles: [...rest.tiles, ...confirmed.tiles],
           };
@@ -160,21 +201,86 @@ export function useLaidTiles(inlayId: string): LaidTiles {
     [commit, inlayId],
   );
 
+  /** Applies a change forwards (do, redo) or backwards (undo). */
+  const apply = (change: Change, forwards: boolean) => {
+    // Whether the change's tiles end up on the canvas: an add done, or a removal undone.
+    const present = (change.kind === "add") === forwards;
+    if (change.kind === "add") {
+      const ids = new Set([...change.clusters, ...change.tiles].map((x) => x.id));
+      setLaid((all) =>
+        present
+          ? {
+              ...all,
+              clusters: [...all.clusters, ...change.clusters],
+              tiles: [...all.tiles, ...change.tiles],
+            }
+          : {
+              ...all,
+              clusters: all.clusters.filter((c) => !ids.has(c.id)),
+              tiles: all.tiles.filter((t) => !ids.has(t.id)),
+            },
+      );
+    } else if (change.laid) {
+      setLaid((all) => ({
+        ...all,
+        tiles: present
+          ? [...all.tiles, change.tile]
+          : all.tiles.filter((t) => t.id !== change.tile.id),
+      }));
+    } else {
+      setLaid((all) => ({
+        ...all,
+        removed: present
+          ? all.removed.filter((id) => id !== change.tile.id)
+          : [...all.removed, change.tile.id],
+      }));
+    }
+  };
+
+  const removed = useMemo(() => new Set(laid.removed), [laid.removed]);
+
   return {
-    ...laid,
+    clusters: laid.clusters,
+    tiles: laid.tiles,
+    removed,
+    edited: laid.tiles.length > 0 || laid.removed.length > 0,
+    remove: (tile: Tile) => {
+      if (isPending(tile)) return;
+      const change: Change = {
+        kind: "remove",
+        tile,
+        laid: laid.tiles.some((t) => t.id === tile.id),
+      };
+      history.current = { undo: [...history.current.undo, change], redo: [] };
+      apply(change, true);
+    },
+    undo: () => {
+      const change = history.current.undo.pop();
+      if (!change) return null;
+      history.current.redo.push(change);
+      apply(change, false);
+      return change;
+    },
+    redo: () => {
+      const change = history.current.redo.pop();
+      if (!change) return null;
+      history.current.undo.push(change);
+      apply(change, true);
+      return change;
+    },
     error,
     lay,
     layStarter,
     takeAutostart: useCallback((tileId: string) => autostart.current.delete(tileId), []),
     dismissError: useCallback(() => setError(null), []),
-    reset: useCallback(
-      () =>
-        setLaid((all) => ({
-          clusters: all.clusters.filter(isPending),
-          tiles: all.tiles.filter(isPending),
-        })),
-      [],
-    ),
+    reset: useCallback(() => {
+      history.current = { undo: [], redo: [] };
+      setLaid((all) => ({
+        clusters: all.clusters.filter(isPending),
+        tiles: all.tiles.filter(isPending),
+        removed: [],
+      }));
+    }, []),
   };
 }
 

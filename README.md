@@ -20,6 +20,7 @@ The design handoff describes a full product. With a 1 to 3 hour budget, this fir
 - A live Deck tile: its dial, sliders and grade re-grade the cluster's images as you move them
 - Simulated image generation: queued, refining with progress, done, or failed with retry
 - Loading (skeleton board), first-run empty, not-found and error states, plus the sync and refining status in the chrome
+- Delete and undo: Delete or Backspace on a focused tile removes it, with an Undo in the toast. ⌘Z undoes the last layout change (laying, extruding, a preset or a delete), and ⇧⌘Z or Ctrl+Y redoes it. Deleting a seeded tile hides it in the browser; Reset scene brings it back
 - ⌘K search: ⌘K, Ctrl+K, `/` or the header pill opens the omnibar. It searches titles, beats, prompts, style chips and cluster names, groups the results as Inlays and Clusters with the match highlighted, and rings a hovered result's tile in place. Choosing one flies the camera there (420ms ease-out) and focuses the tile; a cluster is framed whole
 - Extruding a tile from an edge bead: hovering a tile shows beads on the edges with room. Click a bead for the demo-sized ghost, or press and drag to pull one out: it shows its live size, snaps to 1:1, 4:5, 3:2, 16:9, 2:1 or 9:16 within 12px, and stops one seam short of a neighbour. Then Image, Thought or Mood makes it a tile that joins the cluster at the seam. ⌥ + arrow does the same from the keyboard
 - Starter presets on the empty inlay: Story outline & script, Moodboard & aesthetic deck and Freeform concept board each lay a named starter cluster, frame it, and start generating its first plate. Back to the empty void clears it
@@ -39,7 +40,7 @@ The design handoff describes a full product. With a 1 to 3 hour budget, this fir
 - Filaments (links between tiles) and snap guides while extruding
 - Saving deck changes (they're live but local to the session)
 - Multiplayer, comments and permissions
-- Undo stacks and sound
+- The local undo stack inside a tile (prompt edits, slider moves), and sound
 
 **Assumptions**
 
@@ -282,7 +283,7 @@ To deploy, import the GitHub repo in Vercel and keep the default settings; `verc
  - **npm workspaces** for the monorepo. Alternatives include pnpm and Yarn workspaces.
  - **ESLint and Prettier** for linting and formatting. Alternatives include Biome.
  - **Vercel** for deployment (static client, api as Vercel Functions). Alternatives include Render and Fly.io.
- - **Laid tiles are kept in the browser** (localStorage), and the api only validates and stamps them. The mock api has no database, and Vercel Functions don't share memory, so a tile stored on one instance could vanish on the next request. Like job ids, a laid tile's id names its kind, so any instance can generate it. Postgres (see Next Steps) would replace this.
+ - **Laid tiles and deletions are kept in the browser** (localStorage), and the api only validates and stamps laid tiles. The mock api has no database, and Vercel Functions don't share memory, so a tile stored on one instance could vanish on the next request. Like job ids, a laid tile's id names its kind, so any instance can generate it. Postgres (see Next Steps) would replace this.
 
 ## Next Steps
  - **Postgres** in place of the in-memory store, behind the existing repository interface in `packages/api`. The data is relational (inlays → clusters → tiles), and JSONB columns can hold each tile kind's content.
