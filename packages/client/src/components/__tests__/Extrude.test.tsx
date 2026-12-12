@@ -8,7 +8,15 @@ const tile = { id: "t", x: 100, y: 50, w: 200, h: 100 };
 describe("ExtrudeBeads", () => {
   it("puts a bead at the midpoint of each side given, and extrudes that way", async () => {
     const onExtrude = vi.fn();
-    render(<ExtrudeBeads tile={tile} sides={["north", "east"]} onExtrude={onExtrude} />);
+    render(
+      <ExtrudeBeads
+        tile={tile}
+        sides={["north", "east"]}
+        onExtrude={onExtrude}
+        onDrag={vi.fn()}
+        onDragEnd={vi.fn()}
+      />,
+    );
     const east = screen.getByRole("button", { name: "Extrude east" });
     expect(east).toHaveStyle({ left: "300px", top: "100px" });
     expect(screen.getByRole("button", { name: "Extrude north" })).toHaveStyle({
@@ -21,10 +29,43 @@ describe("ExtrudeBeads", () => {
   });
 });
 
+describe("ExtrudeBeads dragging", () => {
+  it("reports the pointer past a 3px threshold, ends the drag, and skips the click", async () => {
+    const onExtrude = vi.fn();
+    const onDrag = vi.fn();
+    const onDragEnd = vi.fn();
+    render(
+      <ExtrudeBeads
+        tile={tile}
+        sides={["east"]}
+        onExtrude={onExtrude}
+        onDrag={onDrag}
+        onDragEnd={onDragEnd}
+      />,
+    );
+    const bead = screen.getByRole("button", { name: "Extrude east" });
+    await userEvent.pointer([
+      { keys: "[MouseLeft>]", target: bead, coords: { clientX: 0, clientY: 0 } },
+      { target: bead, coords: { clientX: 2, clientY: 0 } },
+      { target: bead, coords: { clientX: 40, clientY: 0 } },
+      { keys: "[/MouseLeft]", target: bead },
+    ]);
+    expect(onDrag).toHaveBeenCalledTimes(1);
+    expect(onDrag).toHaveBeenCalledWith("east", { x: 40, y: 0 });
+    expect(onDragEnd).toHaveBeenCalledWith("east");
+    expect(onExtrude).not.toHaveBeenCalled();
+  });
+});
+
 describe("ExtrudeGhost", () => {
-  it("shows its live size", () => {
-    render(<ExtrudeGhost rect={{ x: 0, y: 0, w: 168, h: 196 }} />);
+  it("shows its size, or the live readout while pulled", () => {
+    const { rerender } = render(
+      <ExtrudeGhost rect={{ x: 0, y: 0, w: 168, h: 196 }} locked={false} />,
+    );
     expect(screen.getByTestId("extrude-ghost")).toHaveTextContent("168 × 196");
+    rerender(<ExtrudeGhost rect={{ x: 0, y: 0, w: 196, h: 196 }} label="1:1 · 196 × 196" locked />);
+    expect(screen.getByTestId("extrude-ghost")).toHaveTextContent("1:1 · 196 × 196");
+    expect(screen.getByTestId("extrude-ghost")).toHaveClass("extrude-ghost-locked");
   });
 });
 

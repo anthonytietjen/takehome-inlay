@@ -22,7 +22,16 @@ import { ClusterGradeContext, type ClusterGrades } from "../hooks/useClusterGrad
 import type { DeckSettings } from "../utils/grade";
 import { tierOf } from "../utils/camera";
 import { boundsOf, relativeTo, type Rect } from "../utils/layout";
-import { ARROW_SIDES, freeSides, ghostFor, type Side } from "../utils/extrude";
+import {
+  ARROW_SIDES,
+  dragGhost,
+  freeSides,
+  ghostFor,
+  ghostLabel,
+  MIN_EXTENT,
+  roomToward,
+  type Side,
+} from "../utils/extrude";
 import { ARROW_DIRECTIONS, nextInDirection } from "../utils/spatialNav";
 import { CameraReadout } from "./CameraReadout";
 import { ExtrudeBeads, ExtrudeGhost, ExtrudePicker } from "./Extrude";
@@ -53,12 +62,20 @@ type MenuAt = { x: number; y: number; canvas: { x: number; y: number }; viaKeybo
 
 /** An extrusion in progress: the ghost against the parent's edge, waiting for a kind. */
 type Extrusion = {
+  side: Side;
+  /** Dragging: the ghost follows the pointer. Choosing: the kind pills are up. */
+  phase: "dragging" | "choosing";
   ghost: Rect;
+  /** The live readout while dragging, e.g. "Pulling: 74 × 126". */
+  label?: string;
   clusterId: string | null;
   viaKeyboard: boolean;
   /** The ghost's centre in window coordinates, where the picker sits. */
   at: { x: number; y: number };
 };
+
+/** A dragged ghost snaps to a ratio within this many screen pixels (spec 04 frame 03). */
+const SNAP_PX = 12;
 
 /** Tiles top to bottom, then left to right, so Tab follows the way the board reads. */
 const readingOrder = (tiles: Tile[]) => [...tiles].sort((a, b) => a.y - b.y || a.x - b.x);
@@ -108,8 +125,57 @@ export function Canvas({ detail, laid }: { detail: InlayDetail; laid: LaidTiles 
     if (!freeSides(parent, tiles).includes(side)) return false;
     setHovered(null);
     const ghost = ghostFor(parent, side);
-    setExtrusion({ ghost, clusterId: parent.clusterId, viaKeyboard, at: toWindow(ghost) });
+    setExtrusion({
+      side,
+      phase: "choosing",
+      ghost,
+      clusterId: parent.clusterId,
+      viaKeyboard,
+      at: toWindow(ghost),
+    });
     return true;
+  };
+
+  /** Pulls a ghost out of a tile's edge to the pointer, snapping to ratios (spec 04). */
+  const dragExtrude = (parent: Tile, side: Side, client: { x: number; y: number }) => {
+    const box = viewportRef.current?.getBoundingClientRect();
+    if (!camera || !box) return;
+    const px = (client.x - box.left - camera.tx) / camera.zoom;
+    const py = (client.y - box.top - camera.ty) / camera.zoom;
+    const pull = {
+      east: px - (parent.x + parent.w),
+      west: parent.x - px,
+      south: py - (parent.y + parent.h),
+      north: parent.y - py,
+    }[side];
+    const dragged = dragGhost(
+      parent,
+      side,
+      pull,
+      roomToward(parent, side, tiles),
+      SNAP_PX / camera.zoom,
+    );
+    setExtrusion({
+      side,
+      phase: "dragging",
+      ghost: dragged.ghost,
+      label: ghostLabel(dragged),
+      clusterId: parent.clusterId,
+      viaKeyboard: false,
+      at: { x: 0, y: 0 },
+    });
+  };
+
+  /** Release: a long enough ghost locks and asks for a kind; a short one goes away. */
+  const endDrag = () => {
+    if (!extrusion) return;
+    const { ghost, side } = extrusion;
+    const extent = side === "east" || side === "west" ? ghost.w : ghost.h;
+    setExtrusion(
+      extent < MIN_EXTENT
+        ? null
+        : { ...extrusion, phase: "choosing", label: undefined, at: toWindow(ghost) },
+    );
   };
 
   const pickExtruded = async (kind: TileKind, title: string) => {
@@ -121,6 +187,7 @@ export function Canvas({ detail, laid }: { detail: InlayDetail; laid: LaidTiles 
       { x: ghost.x + ghost.w / 2, y: ghost.y + ghost.h / 2 },
       { w: ghost.w, h: ghost.h, clusterId, title },
     );
+    if (tile && clusterId) setNotice("Joined: one cluster");
     if (tile && viaKeyboard) requestAnimationFrame(() => focusTile(tile.id));
   };
 
@@ -353,14 +420,22 @@ export function Canvas({ detail, laid }: { detail: InlayDetail; laid: LaidTiles 
                 {readingOrder(floating).map((tile) => (
                   <PlacedTile key={tile.id} tile={tile} origin={{ x: 0, y: 0, w: 0, h: 0 }} />
                 ))}
-                {hoveredTile && !extrusion && tier === "Interactive" && (
+                {hoveredTile && extrusion?.phase !== "choosing" && tier === "Interactive" && (
                   <ExtrudeBeads
                     tile={hoveredTile}
                     sides={freeSides(hoveredTile, tiles)}
                     onExtrude={(side) => extrude(hoveredTile, side, false)}
+                    onDrag={(side, at) => dragExtrude(hoveredTile, side, at)}
+                    onDragEnd={endDrag}
                   />
                 )}
-                {extrusion && <ExtrudeGhost rect={extrusion.ghost} />}
+                {extrusion && (
+                  <ExtrudeGhost
+                    rect={extrusion.ghost}
+                    label={extrusion.label}
+                    locked={extrusion.phase === "choosing"}
+                  />
+                )}
               </div>
             </div>
             {camera && (
@@ -382,7 +457,7 @@ export function Canvas({ detail, laid }: { detail: InlayDetail; laid: LaidTiles 
                 {notice}
               </div>
             )}
-            {extrusion && (
+            {extrusion?.phase === "choosing" && (
               <ExtrudePicker
                 at={extrusion.at}
                 onPick={pickExtruded}
