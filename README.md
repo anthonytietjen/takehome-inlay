@@ -20,6 +20,7 @@ The design handoff describes a full product. With a 1 to 3 hour budget, this fir
 - A live Deck tile: its dial, sliders and grade re-grade the cluster's images as you move them
 - Simulated image generation: queued, refining with progress, done, or failed with retry
 - Loading (skeleton board), first-run empty, not-found and error states, plus the sync and refining status in the chrome
+- The dock (bottom centre): Select (V) is the usual canvas. Pan (H, or hold Space) drags the view even from a tile. Link drags a filament from anywhere on a tile to another. The tools dim until there's a tile to select; Lasso and Map are shown dimmed
 - Comments: the Comment petal drops a pin and opens a card for the first message; Enter sends, and later messages reply in the thread. The check resolves a thread (with Undo). Pins keep their size at all zoom levels and open from the keyboard. Starting and resolving a thread are on ⌘Z, and threads are kept in the browser. The seeded inlay has the design's thread from Jordan
 - Moving: drag a cluster by its label and it moves as one body, or drag a floating tile by its header; ⇧ + arrow on a focused tile moves its cluster (or the tile, if floating) one grid step. A move that would land on another cluster or tile springs back. Moves are on the ⌘Z stack and kept in the browser
 - Filaments (links between tiles): hovering a tile shows its docking ports; drag from one to another tile to link them, or press L on a focused tile, aim with the arrow keys and press Enter. Linking a linked pair unlinks it. Filaments drift while idle, pulse once on connect, follow deletes and undo, and are kept in the browser. The seeded inlay links its moodboard to the Chamber plate
@@ -42,6 +43,7 @@ The design handoff describes a full product. With a 1 to 3 hour budget, this fir
 - Dragging a tile into or out of a cluster (the bento snap), and minimising clusters
 - Snap guides while extruding, and filaments that carry a reference (a link changes nothing yet)
 - Saving deck changes (they're live but local to the session)
+- The dock's Lasso (it needs selecting several tiles at once) and Map tools, and its sound toggle
 - Multiplayer and permissions (comments are single-user: you write as "You"), and the Frame petal
 - The local undo stack inside a tile (prompt edits, slider moves), and sound
 
