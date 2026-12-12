@@ -14,6 +14,10 @@ import type { Rect } from "../utils/layout";
 export const FIT_INSETS: Insets = { top: 80, right: 24, bottom: 72, left: 24 };
 /** Arrow keys pan this far (Shift: four times as far). */
 const KEY_PAN = 60;
+/** Camera flights (spec 06: 420ms ease-out). */
+const FLIGHT_MS = 420;
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
 /** A press has to move this far before it becomes a pan, so clicks and taps still work. */
 const DRAG_THRESHOLD = 3;
 /** Mouse presses on these don't pan: they're controls, or tile content. */
@@ -54,10 +58,57 @@ export function useCamera(viewportRef: RefObject<HTMLElement | null>, scene: Rec
     setCamera(fitCamera(sceneRef.current, viewportSize(), FIT_INSETS));
   }, [viewportSize]);
 
+  // The camera as last rendered, for flights to start from.
+  const cameraRef = useRef(camera);
+  useEffect(() => {
+    cameraRef.current = camera;
+  }, [camera]);
+  const flight = useRef<number | null>(null);
+  const land = () => {
+    if (flight.current !== null) cancelAnimationFrame(flight.current);
+    flight.current = null;
+  };
+
   const move = useCallback((update: (c: Camera) => Camera) => {
+    // Any move by the user takes over from a flight in progress.
+    if (flight.current !== null) cancelAnimationFrame(flight.current);
+    flight.current = null;
     moved.current = true;
     setCamera((c) => (c ? update(c) : c));
   }, []);
+
+  /**
+   * Flies the camera to frame a rect (at most 100%), in one continuous 420ms ease-out
+   * move (spec 06), then calls `onLand`. With reduced motion it lands at once.
+   */
+  const flyTo = useCallback(
+    (rect: Rect, onLand?: () => void) => {
+      const from = cameraRef.current;
+      const to = fitCamera(rect, viewportSize(), FIT_INSETS);
+      moved.current = true;
+      land();
+      const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (!from || still) {
+        setCamera(to);
+        onLand?.();
+        return;
+      }
+      const start = performance.now();
+      const step = (now: number) => {
+        const t = easeOut(Math.min(1, (now - start) / FLIGHT_MS));
+        setCamera({
+          zoom: from.zoom + (to.zoom - from.zoom) * t,
+          tx: from.tx + (to.tx - from.tx) * t,
+          ty: from.ty + (to.ty - from.ty) * t,
+        });
+        flight.current = t < 1 ? requestAnimationFrame(step) : null;
+        if (t >= 1) onLand?.();
+      };
+      flight.current = requestAnimationFrame(step);
+    },
+    [viewportSize],
+  );
+  useEffect(() => land, []);
 
   const zoomTo = useCallback(
     (zoom: number | ((current: number) => number)) => {
@@ -239,6 +290,7 @@ export function useCamera(viewportRef: RefObject<HTMLElement | null>, scene: Rec
   return {
     camera,
     fit,
+    flyTo,
     cycleZoom: () => zoomTo(nextPreset),
     handlers: {
       onPointerDown,

@@ -13,6 +13,7 @@ const SHORTCUTS: [keys: string[], action: string][] = [
   [["⌘ 0"], "Zoom to 100%"],
   [["Drag", "Scroll"], "Pan with a mouse, trackpad or finger"],
   [["Pinch", "⌘ Scroll"], "Zoom at the pointer"],
+  [["⌘ K", "/"], "Search tiles and clusters, and fly to one"],
   [["?"], "Show this list"],
 ];
 

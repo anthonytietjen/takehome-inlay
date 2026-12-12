@@ -20,6 +20,7 @@ The design handoff describes a full product. With a 1 to 3 hour budget, this fir
 - A live Deck tile: its dial, sliders and grade re-grade the cluster's images as you move them
 - Simulated image generation: queued, refining with progress, done, or failed with retry
 - Loading (skeleton board), first-run empty, not-found and error states, plus the sync and refining status in the chrome
+- ⌘K search: ⌘K, Ctrl+K, `/` or the header pill opens the omnibar. It searches titles, beats, prompts, style chips and cluster names, groups the results as Inlays and Clusters with the match highlighted, and rings a hovered result's tile in place. Choosing one flies the camera there (420ms ease-out) and focuses the tile; a cluster is framed whole
 - Extruding a tile from an edge bead: hovering a tile shows beads on the edges with room. Click a bead for the demo-sized ghost, or press and drag to pull one out: it shows its live size, snaps to 1:1, 4:5, 3:2, 16:9, 2:1 or 9:16 within 12px, and stops one seam short of a neighbour. Then Image, Thought or Mood makes it a tile that joins the cluster at the seam. ⌥ + arrow does the same from the keyboard
 - Starter presets on the empty inlay: Story outline & script, Moodboard & aesthetic deck and Freeform concept board each lay a named starter cluster, frame it, and start generating its first plate. Back to the empty void clears it
 - Laying tiles from the radial menu: right-click bare canvas (⇧↵ from the keyboard, long-press on a phone) and pick Image, Thought, Mood or Deck. The tile lands where you clicked with a New pill, shows at once and rolls back with the error if the api refuses it. Laid tiles survive a reload; Reset scene clears them
@@ -34,7 +35,6 @@ The design handoff describes a full product. With a 1 to 3 hour budget, this fir
 
 **Out of scope for now**
 
-- ⌘K search
 - Moving tiles and dragging clusters
 - Filaments (links between tiles) and snap guides while extruding
 - Saving deck changes (they're live but local to the session)
@@ -259,7 +259,7 @@ Extras from the brief's "Standing Out" list (update as built):
 
 - **End-to-end type safety:** the client and api share Zod schemas and types from `shared`, checked at compile time and at runtime.
 - **Optimistic updates with rollback:** a laid tile shows immediately and rolls back, with the api's error, if the call fails.
-- **Keyboard-first navigation:** ⌘K opens search, Escape closes menus.
+- **Keyboard-first navigation:** Tab and arrow keys between tiles, ⌘K search with camera flights, ⇧↵ for the radial menu, ⌥ + arrow to extrude, and Esc to back out of menus.
 
 ## Deployment
 

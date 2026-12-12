@@ -13,7 +13,8 @@ export function FirstRun({ onPick }: { onPick: (starter: Starter) => void }) {
         <SeedRing />
         <h2 className="display">Lay your first inlay</h2>
         <p className="caption muted">
-          Right-click anywhere on the canvas (⇧↵ from the keyboard), or start from a preset.
+          Right-click anywhere on the canvas (⇧↵ from the keyboard), press{" "}
+          <kbd className="kbd">⌘K</kbd> to search, or start from a preset.
         </p>
         <div className="presets">
           {STARTERS.map((starter) => (
