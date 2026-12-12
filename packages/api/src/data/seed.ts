@@ -26,6 +26,8 @@ export const seedInlays: InlayDetail[] = [
       updatedAt: "2026-12-11T09:00:00.000Z",
     },
     clusters: [{ id: "act-1", name: "Act I: The Descent" }],
+    // The moodboard feeds the chamber plate's style.
+    links: [{ id: "link-sodium-chamber", from: "sodium-and-stone", to: "chamber-plate-02" }],
     tiles: [
       {
         id: "act-1-beats",
@@ -148,5 +150,6 @@ export const seedInlays: InlayDetail[] = [
     inlay: { id: "first-run", name: "Untitled inlay", updatedAt: "2026-12-11T09:00:00.000Z" },
     clusters: [],
     tiles: [],
+    links: [],
   },
 ];

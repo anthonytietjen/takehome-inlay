@@ -1,11 +1,13 @@
 import {
   ClusterSchema,
   endpoints,
+  LinkSchema,
   newStarter,
   newTile,
   TileSchema,
   type Cluster,
   type LaidStarter,
+  type Link,
   type LayTileRequest,
   type Starter,
   type Tile,
@@ -35,9 +37,13 @@ const StoredSchema = z.object({
   tiles: z.array(TileSchema),
   /** Seeded tiles deleted on this inlay. */
   removed: z.array(z.string()).default([]),
+  /** Filaments drawn on this inlay. */
+  links: z.array(LinkSchema).default([]),
+  /** Seeded filaments cut on this inlay. */
+  unlinked: z.array(z.string()).default([]),
 });
 type Edits = z.infer<typeof StoredSchema>;
-const NOTHING: Edits = { clusters: [], tiles: [], removed: [] };
+const NOTHING: Edits = { clusters: [], tiles: [], removed: [], links: [], unlinked: [] };
 
 /** The edits made to this inlay earlier, from the browser. Anything unreadable is dropped. */
 function load(inlayId: string): Edits {
@@ -54,7 +60,9 @@ function load(inlayId: string): Edits {
 /** One layout change on the spatial undo stack (spec 12). */
 export type Change =
   | { kind: "add"; clusters: Cluster[]; tiles: Tile[] }
-  | { kind: "remove"; tile: Tile; laid: boolean };
+  | { kind: "remove"; tile: Tile; laid: boolean }
+  | { kind: "link"; link: Link }
+  | { kind: "unlink"; link: Link; seeded: boolean };
 
 /** Marks a draft's ids as pending, cluster links included. */
 function asPending({ clusters, tiles }: LaidStarter): LaidStarter {
@@ -93,6 +101,14 @@ export type LaidTiles = {
   dismissError: () => void;
   /** Ids of seeded tiles that were deleted, so the canvas leaves them out. */
   removed: ReadonlySet<string>;
+  /** Filaments drawn by the user. */
+  links: Link[];
+  /** Ids of seeded filaments that were cut. */
+  unlinked: ReadonlySet<string>;
+  /** Draws a filament from one tile to another. */
+  link: (from: string, to: string) => Link;
+  /** Cuts a filament, drawn or seeded. */
+  unlink: (link: Link) => void;
   /** Deletes a tile: a laid one goes, a seeded one is hidden. */
   remove: (tile: Tile) => void;
   /** Undoes the last layout change, returning it (or null when there's none). */
@@ -122,8 +138,15 @@ export function useLaidTiles(inlayId: string): LaidTiles {
       clusters: laid.clusters.filter((c) => !isPending(c)),
       tiles: laid.tiles.filter((t) => !isPending(t)),
       removed: laid.removed,
+      links: laid.links,
+      unlinked: laid.unlinked,
     };
-    if (confirmed.tiles.length === 0 && confirmed.removed.length === 0)
+    if (
+      confirmed.tiles.length === 0 &&
+      confirmed.removed.length === 0 &&
+      confirmed.links.length === 0 &&
+      confirmed.unlinked.length === 0
+    )
       localStorage.removeItem(storageKey(inlayId));
     else localStorage.setItem(storageKey(inlayId), JSON.stringify(confirmed));
   }, [inlayId, laid]);
@@ -203,57 +226,80 @@ export function useLaidTiles(inlayId: string): LaidTiles {
 
   /** Applies a change forwards (do, redo) or backwards (undo). */
   const apply = (change: Change, forwards: boolean) => {
-    // Whether the change's tiles end up on the canvas: an add done, or a removal undone.
-    const present = (change.kind === "add") === forwards;
-    if (change.kind === "add") {
-      const ids = new Set([...change.clusters, ...change.tiles].map((x) => x.id));
-      setLaid((all) =>
-        present
-          ? {
-              ...all,
-              clusters: [...all.clusters, ...change.clusters],
-              tiles: [...all.tiles, ...change.tiles],
-            }
-          : {
-              ...all,
-              clusters: all.clusters.filter((c) => !ids.has(c.id)),
-              tiles: all.tiles.filter((t) => !ids.has(t.id)),
-            },
-      );
-    } else if (change.laid) {
-      setLaid((all) => ({
-        ...all,
-        tiles: present
-          ? [...all.tiles, change.tile]
-          : all.tiles.filter((t) => t.id !== change.tile.id),
-      }));
-    } else {
-      setLaid((all) => ({
-        ...all,
-        removed: present
-          ? all.removed.filter((id) => id !== change.tile.id)
-          : [...all.removed, change.tile.id],
-      }));
+    const toggle = <T>(list: T[], item: T, keep: boolean, same: (x: T) => boolean) =>
+      keep ? [...list, item] : list.filter((x) => !same(x));
+    switch (change.kind) {
+      case "add": {
+        const ids = new Set([...change.clusters, ...change.tiles].map((x) => x.id));
+        setLaid((all) =>
+          forwards
+            ? {
+                ...all,
+                clusters: [...all.clusters, ...change.clusters],
+                tiles: [...all.tiles, ...change.tiles],
+              }
+            : {
+                ...all,
+                clusters: all.clusters.filter((c) => !ids.has(c.id)),
+                tiles: all.tiles.filter((t) => !ids.has(t.id)),
+              },
+        );
+        return;
+      }
+      case "remove": {
+        const { tile } = change;
+        // A laid tile leaves the list; a seeded one joins the deleted ids.
+        setLaid((all) =>
+          change.laid
+            ? { ...all, tiles: toggle(all.tiles, tile, !forwards, (t) => t.id === tile.id) }
+            : { ...all, removed: toggle(all.removed, tile.id, forwards, (id) => id === tile.id) },
+        );
+        return;
+      }
+      case "link":
+      case "unlink": {
+        const { link } = change;
+        const drawn = (change.kind === "link") === forwards;
+        setLaid((all) =>
+          change.kind === "unlink" && change.seeded
+            ? { ...all, unlinked: toggle(all.unlinked, link.id, forwards, (id) => id === link.id) }
+            : { ...all, links: toggle(all.links, link, drawn, (l) => l.id === link.id) },
+        );
+      }
     }
   };
 
+  /** Records a change as the newest on the stack, clearing what was undone, and applies it. */
+  const perform = (change: Change) => {
+    history.current = { undo: [...history.current.undo, change], redo: [] };
+    apply(change, true);
+  };
+
   const removed = useMemo(() => new Set(laid.removed), [laid.removed]);
+  const unlinked = useMemo(() => new Set(laid.unlinked), [laid.unlinked]);
 
   return {
     clusters: laid.clusters,
     tiles: laid.tiles,
     removed,
-    edited: laid.tiles.length > 0 || laid.removed.length > 0,
+    links: laid.links,
+    unlinked,
+    edited:
+      laid.tiles.length > 0 ||
+      laid.removed.length > 0 ||
+      laid.links.length > 0 ||
+      laid.unlinked.length > 0,
     remove: (tile: Tile) => {
       if (isPending(tile)) return;
-      const change: Change = {
-        kind: "remove",
-        tile,
-        laid: laid.tiles.some((t) => t.id === tile.id),
-      };
-      history.current = { undo: [...history.current.undo, change], redo: [] };
-      apply(change, true);
+      perform({ kind: "remove", tile, laid: laid.tiles.some((t) => t.id === tile.id) });
     },
+    link: (from: string, to: string) => {
+      const link = { id: `link-${Date.now().toString(36)}-${from}-${to}`, from, to };
+      perform({ kind: "link", link });
+      return link;
+    },
+    unlink: (link: Link) =>
+      perform({ kind: "unlink", link, seeded: !laid.links.some((l) => l.id === link.id) }),
     undo: () => {
       const change = history.current.undo.pop();
       if (!change) return null;
@@ -279,6 +325,8 @@ export function useLaidTiles(inlayId: string): LaidTiles {
         clusters: all.clusters.filter(isPending),
         tiles: all.tiles.filter(isPending),
         removed: [],
+        links: [],
+        unlinked: [],
       }));
     }, []),
   };

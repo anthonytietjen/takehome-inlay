@@ -65,7 +65,9 @@ test.describe("drag to extrude", () => {
     await page.mouse.up();
     await picker(page).getByRole("menuitem", { name: "Thought" }).click();
     await expect(tile(page, "New thought inlay")).toBeVisible();
-    await expect(page.getByRole("status")).toContainText("Joined: one cluster");
+    await expect(page.getByRole("status").and(page.locator(".toast"))).toContainText(
+      "Joined: one cluster",
+    );
     await expect(page.getByTestId("cluster-label")).toContainText("6 tiles");
   });
 

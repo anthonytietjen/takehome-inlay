@@ -82,6 +82,14 @@ export const ClusterSchema = z.object({
 });
 export type Cluster = z.infer<typeof ClusterSchema>;
 
+/** A filament (spec 05): a reference link from one tile to another, e.g. a moodboard feeding an image's style. */
+export const LinkSchema = z.object({
+  id: IdSchema,
+  from: IdSchema,
+  to: IdSchema,
+});
+export type Link = z.infer<typeof LinkSchema>;
+
 export const InlaySchema = z.object({
   id: IdSchema,
   name: z.string().min(1),
@@ -94,6 +102,7 @@ export const InlayDetailSchema = z.object({
   inlay: InlaySchema,
   clusters: z.array(ClusterSchema),
   tiles: z.array(TileSchema),
+  links: z.array(LinkSchema),
 });
 export type InlayDetail = z.infer<typeof InlayDetailSchema>;
 

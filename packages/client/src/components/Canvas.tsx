@@ -2,6 +2,7 @@ import {
   STARTER_NAMES,
   type InlayDetail,
   type Starter,
+  type Link,
   type Tile,
   type TileKind,
 } from "@inlay/shared";
@@ -40,6 +41,8 @@ import {
 import { ARROW_DIRECTIONS, nextInDirection, type Direction } from "../utils/spatialNav";
 import { CameraReadout } from "./CameraReadout";
 import { ExtrudeBeads, ExtrudeGhost, ExtrudePicker } from "./Extrude";
+import { DockingPorts, FilamentLayer, type FilamentDraft } from "./Filaments";
+import { linkBetween, type Port } from "../utils/filaments";
 import { FirstRun } from "./FirstRun";
 import { Omnibar, type SearchChoice } from "./Omnibar";
 import { RadialMenu } from "./RadialMenu";
@@ -83,9 +86,23 @@ type Extrusion = {
 /** A dragged ghost snaps to a ratio within this many screen pixels (spec 04 frame 03). */
 const SNAP_PX = 12;
 
-/** A short description of a laid change, for undo and redo notices. */
-const describe = (change: Extract<Change, { kind: "add" }>) =>
-  change.clusters[0]?.name ?? change.tiles.map((t) => t.title).join(", ");
+/** What undoing (or redoing) a change did, for the notice. Titles come from `titleOf`. */
+function describe(change: Change, undone: boolean, titleOf: (id: string) => string) {
+  const linked = (link: Link) => `Linked: ${titleOf(link.from)} → ${titleOf(link.to)}`;
+  const cut = (link: Link) => `Unlinked ${titleOf(link.from)} and ${titleOf(link.to)}`;
+  switch (change.kind) {
+    case "add": {
+      const what = change.clusters[0]?.name ?? change.tiles.map((t) => t.title).join(", ");
+      return `${undone ? "Undid" : "Redid"}: ${what}`;
+    }
+    case "remove":
+      return `${undone ? "Restored" : "Deleted"} ${change.tile.title}`;
+    case "link":
+      return undone ? cut(change.link) : linked(change.link);
+    case "unlink":
+      return undone ? linked(change.link) : cut(change.link);
+  }
+}
 
 /** Tiles top to bottom, then left to right, so Tab follows the way the board reads. */
 const readingOrder = (tiles: Tile[]) => [...tiles].sort((a, b) => a.y - b.y || a.x - b.x);
@@ -125,6 +142,16 @@ export function Canvas({
   const viewportRef = useRef<HTMLDivElement>(null);
   const { camera, fit, flyTo, cycleZoom, handlers, handleKey } = useCamera(viewportRef, scene);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [linking, setLinking] = useState<
+    (FilamentDraft & { from: Tile; target: Tile | null; viaKeyboard: boolean }) | null
+  >(null);
+  const [pulseId, setPulseId] = useState<string | null>(null);
+  const links = useMemo(() => {
+    const ids = new Set(tiles.map((t) => t.id));
+    return [...detail.links.filter((l) => !laid.unlinked.has(l.id)), ...laid.links].filter(
+      (l) => ids.has(l.from) && ids.has(l.to),
+    );
+  }, [detail.links, laid.links, laid.unlinked, tiles]);
   const tier = camera ? tierOf(camera.zoom) : "Interactive";
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [menu, setMenu] = useState<MenuAt | null>(null);
@@ -303,6 +330,17 @@ export function Canvas({
     },
   };
 
+  // The tile a filament is aimed at wears the target ring.
+  const targetId = linking?.target?.id ?? null;
+  useEffect(() => {
+    if (!targetId) return;
+    const el = viewportRef.current?.querySelector<HTMLElement>(
+      `[data-tile-id="${CSS.escape(targetId)}"]`,
+    );
+    el?.setAttribute("data-link-target", "true");
+    return () => el?.removeAttribute("data-link-target");
+  }, [targetId]);
+
   // Hovering a search result rings its tile in place (spec 06, "match previewed in place").
   useEffect(() => {
     if (!previewId) return;
@@ -324,23 +362,73 @@ export function Canvas({
     else viewportRef.current?.focus({ preventScroll: true });
   };
 
+  const titleOf = (id: string) =>
+    [...detail.tiles, ...laid.tiles].find((t) => t.id === id)?.title ?? "a tile";
+
+  /** Links two tiles, or cuts the filament between them if there is one. */
+  const connect = (from: Tile, to: Tile) => {
+    const existing = linkBetween(links, from.id, to.id);
+    if (existing) {
+      laid.unlink(existing);
+      setNotice({ text: `Unlinked ${from.title} and ${to.title}`, undo: true });
+    } else {
+      setPulseId(laid.link(from.id, to.id).id);
+      setNotice({ text: `Linked: ${from.title} → ${to.title}` });
+    }
+  };
+
+  /** Canvas coordinates of a window point. */
+  const toCanvas = (client: { x: number; y: number }) => {
+    const box = viewportRef.current?.getBoundingClientRect();
+    if (!camera || !box) return client;
+    return {
+      x: (client.x - box.left - camera.tx) / camera.zoom,
+      y: (client.y - box.top - camera.ty) / camera.zoom,
+    };
+  };
+
+  /** The tile under a window point, other than the one a filament starts from. */
+  const tileAt = (client: { x: number; y: number }, except: string) => {
+    const id = document.elementFromPoint(client.x, client.y)?.closest<HTMLElement>("[data-tile-id]")
+      ?.dataset.tileId;
+    return id && id !== except ? (tiles.find((t) => t.id === id) ?? null) : null;
+  };
+
+  const dragFilament = (from: Tile, port: Port, client: { x: number; y: number }) =>
+    setLinking({
+      from,
+      port,
+      to: toCanvas(client),
+      target: tileAt(client, from.id),
+      viaKeyboard: false,
+    });
+
+  const dropFilament = (client: { x: number; y: number }) => {
+    const target = linking && tileAt(client, linking.from.id);
+    if (linking && target) connect(linking.from, target);
+    setLinking(null);
+  };
+
+  /** L on a tile: a filament from it, aimed with the arrow keys (spec 12 input parity). */
+  const startKeyboardLink = (from: Tile) => {
+    const port = { side: "east" as const, x: from.x + from.w, y: from.y + from.h / 2 };
+    setLinking({ from, port, to: { x: port.x + 64, y: port.y }, target: null, viaKeyboard: true });
+    setNotice({
+      text: `Linking from ${from.title}: arrow keys pick a tile, Enter links, Esc cancels`,
+    });
+  };
+
   /** Undo and redo say what they did; a tile that comes back gets focus. */
   const undo = () => {
     const change = laid.undo();
     if (!change) return;
-    setNotice({
-      text:
-        change.kind === "remove" ? `Restored ${change.tile.title}` : `Undid: ${describe(change)}`,
-    });
+    setNotice({ text: describe(change, true, titleOf) });
     if (change.kind === "remove") requestAnimationFrame(() => focusTile(change.tile.id));
   };
   const redo = () => {
     const change = laid.redo();
     if (!change) return;
-    setNotice({
-      text:
-        change.kind === "remove" ? `Deleted ${change.tile.title}` : `Redid: ${describe(change)}`,
-    });
+    setNotice({ text: describe(change, false, titleOf) });
   };
 
   /** Teleport (spec 06): fly to a tile and focus it, or frame a whole cluster. */
@@ -421,6 +509,25 @@ export function Canvas({
     }
     const direction = ARROW_DIRECTIONS[e.key];
     const from = tiles.find((t) => t.id === tileEl.dataset.tileId);
+    if (linking?.viaKeyboard) {
+      // Aiming a filament: arrows move the target, Enter links, Esc (or Tab) lets go.
+      if (direction) {
+        const others = tiles.filter((t) => t.id !== linking.from.id);
+        const next = nextInDirection(others, linking.target ?? linking.from, direction);
+        if (next) setLinking({ ...linking, target: next });
+      } else if (e.key === "Enter") {
+        if (linking.target) connect(linking.from, linking.target);
+        setLinking(null);
+      } else if (e.key === "Escape" || e.key === "Tab") {
+        setLinking(null);
+        setNotice(null);
+        if (e.key === "Tab") return;
+      } else {
+        return;
+      }
+      e.preventDefault();
+      return;
+    }
     if (e.altKey) {
       // ⌥ + arrow extrudes that way (spec 12). A blocked side does nothing.
       const side = ARROW_SIDES[e.key];
@@ -429,6 +536,8 @@ export function Canvas({
     } else if (direction && from) {
       const next = nextInDirection(tiles, from, direction);
       if (next) focusTile(next.id);
+    } else if (e.key.toLowerCase() === "l" && !e.metaKey && !e.ctrlKey && from) {
+      if (tier === "Interactive") startKeyboardLink(from);
     } else if ((e.key === "Delete" || e.key === "Backspace") && from) {
       if (tier === "Interactive") deleteTile(from);
     } else if (e.key === "Enter") {
@@ -470,9 +579,13 @@ export function Canvas({
               onContextMenu={onContextMenu}
               onPointerOver={(e) => {
                 const el = (e.target as Element).closest<HTMLElement>(
-                  "[data-tile-id], [data-bead-for]",
+                  "[data-tile-id], [data-bead-for], [data-port-for]",
                 );
-                setHovered(el ? (el.dataset.tileId ?? el.dataset.beadFor ?? null) : null);
+                setHovered(
+                  el
+                    ? (el.dataset.tileId ?? el.dataset.beadFor ?? el.dataset.portFor ?? null)
+                    : null,
+                );
               }}
               onPointerLeave={() => setHovered(null)}
               {...pointerHandlers}
@@ -519,15 +632,28 @@ export function Canvas({
                 {readingOrder(floating).map((tile) => (
                   <PlacedTile key={tile.id} tile={tile} origin={{ x: 0, y: 0, w: 0, h: 0 }} />
                 ))}
-                {hoveredTile && extrusion?.phase !== "choosing" && tier === "Interactive" && (
-                  <ExtrudeBeads
-                    tile={hoveredTile}
-                    sides={freeSides(hoveredTile, tiles)}
-                    onExtrude={(side) => extrude(hoveredTile, side, false)}
-                    onDrag={(side, at) => dragExtrude(hoveredTile, side, at)}
-                    onDragEnd={endDrag}
-                  />
-                )}
+                <FilamentLayer links={links} tiles={tiles} draft={linking} pulseId={pulseId} />
+                {(linking?.from ?? hoveredTile) &&
+                  tier === "Interactive" &&
+                  !linking?.viaKeyboard && (
+                    <DockingPorts
+                      tile={linking?.from ?? hoveredTile!}
+                      onDrag={(port, at) => dragFilament(linking?.from ?? hoveredTile!, port, at)}
+                      onDrop={dropFilament}
+                    />
+                  )}
+                {hoveredTile &&
+                  !linking &&
+                  extrusion?.phase !== "choosing" &&
+                  tier === "Interactive" && (
+                    <ExtrudeBeads
+                      tile={hoveredTile}
+                      sides={freeSides(hoveredTile, tiles)}
+                      onExtrude={(side) => extrude(hoveredTile, side, false)}
+                      onDrag={(side, at) => dragExtrude(hoveredTile, side, at)}
+                      onDragEnd={endDrag}
+                    />
+                  )}
                 {extrusion && (
                   <ExtrudeGhost
                     rect={extrusion.ghost}

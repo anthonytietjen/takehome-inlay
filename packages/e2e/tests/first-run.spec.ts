@@ -38,7 +38,9 @@ test.describe("first run", () => {
       const cluster = page.getByRole("group", { name });
       await expect(cluster).toBeVisible();
       await expect(cluster.getByRole("article")).toHaveText(titles.map((t) => new RegExp(t)));
-      await expect(page.getByRole("status")).toContainText(`Laid: ${name}`);
+      await expect(page.getByRole("status").and(page.locator(".toast"))).toContainText(
+        `Laid: ${name}`,
+      );
       await expect(empty(page)).toHaveCount(0);
       await expect.poll(() => inView(page, name)).toBe(true);
     });

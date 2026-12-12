@@ -4,6 +4,7 @@ import type { InlayDetail } from "@inlay/shared";
 export const testInlay: InlayDetail = {
   inlay: { id: "test", name: "Test board", updatedAt: "2026-12-11T09:00:00.000Z" },
   clusters: [{ id: "c-1", name: "Cluster one" }],
+  links: [{ id: "l-1", from: "t-mood", to: "t-image" }],
   tiles: [
     {
       id: "t-thought",
