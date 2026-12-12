@@ -36,6 +36,7 @@ import { ARROW_DIRECTIONS, nextInDirection } from "../utils/spatialNav";
 import { CameraReadout } from "./CameraReadout";
 import { ExtrudeBeads, ExtrudeGhost, ExtrudePicker } from "./Extrude";
 import { FirstRun } from "./FirstRun";
+import { Omnibar, type SearchChoice } from "./Omnibar";
 import { RadialMenu } from "./RadialMenu";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { TileCard } from "./TileCard";
@@ -85,7 +86,18 @@ const readingOrder = (tiles: Tile[]) => [...tiles].sort((a, b) => a.y - b.y || a
  * ground, through a camera that fits the scene on load and then pans and zooms
  * (see useCamera). The readout below shows where you are.
  */
-export function Canvas({ detail, laid }: { detail: InlayDetail; laid: LaidTiles }) {
+export function Canvas({
+  detail,
+  laid,
+  searchOpen = false,
+  onSearchOpenChange = () => {},
+}: {
+  detail: InlayDetail;
+  laid: LaidTiles;
+  /** The omnibar is open (it can also open from the header pill). */
+  searchOpen?: boolean;
+  onSearchOpenChange?: (open: boolean) => void;
+}) {
   const tiles = useMemo(() => [...detail.tiles, ...laid.tiles], [detail.tiles, laid.tiles]);
   const clusters = useMemo(
     () => [...detail.clusters, ...laid.clusters],
@@ -99,7 +111,8 @@ export function Canvas({ detail, laid }: { detail: InlayDetail; laid: LaidTiles 
   const floating = tiles.filter((t) => t.clusterId === null);
   const grades = useDeckGrades(tiles);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const { camera, fit, cycleZoom, handlers, handleKey } = useCamera(viewportRef, scene);
+  const { camera, fit, flyTo, cycleZoom, handlers, handleKey } = useCamera(viewportRef, scene);
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const tier = camera ? tierOf(camera.zoom) : "Interactive";
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [menu, setMenu] = useState<MenuAt | null>(null);
@@ -283,7 +296,15 @@ export function Canvas({ detail, laid }: { detail: InlayDetail; laid: LaidTiles 
   useEffect(() => {
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey) return;
-      if (e.key === "?" || (e.key === "/" && e.shiftKey)) {
+      const typing = (e.target as Element | null)?.closest?.("input, textarea, select");
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        // ⌘K or Ctrl+K toggles the omnibar, wherever focus is (spec 06).
+        onSearchOpenChange(!searchOpen);
+        e.preventDefault();
+      } else if (e.key === "/" && !e.shiftKey && !typing) {
+        onSearchOpenChange(true);
+        e.preventDefault();
+      } else if (e.key === "?" || (e.key === "/" && e.shiftKey)) {
         setShortcutsOpen(true);
         e.preventDefault();
       } else if (document.activeElement === document.body && handleKey(e)) {
@@ -293,7 +314,32 @@ export function Canvas({ detail, laid }: { detail: InlayDetail; laid: LaidTiles 
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleKey]);
+  }, [handleKey, onSearchOpenChange, searchOpen]);
+
+  // Hovering a search result rings its tile in place (spec 06, "match previewed in place").
+  useEffect(() => {
+    if (!previewId) return;
+    const el = viewportRef.current?.querySelector<HTMLElement>(
+      `[data-tile-id="${CSS.escape(previewId)}"]`,
+    );
+    el?.setAttribute("data-previewed", "true");
+    return () => el?.removeAttribute("data-previewed");
+  }, [previewId]);
+
+  /** Teleport (spec 06): fly to a tile and focus it, or frame a whole cluster. */
+  const chooseResult = (choice: SearchChoice) => {
+    onSearchOpenChange(false);
+    setPreviewId(null);
+    if ("tile" in choice) {
+      // Focus once landed: focusing first would pan to it and cut the flight short.
+      flyTo(choice.tile, () => focusTile(choice.tile.id));
+    } else {
+      const members = tiles.filter((t) => t.clusterId === choice.cluster.id);
+      const bed = boundsOf(members, CLUSTER_PADDING);
+      flyTo({ ...bed, y: bed.y - LABEL_OFFSET, h: bed.h + LABEL_OFFSET });
+      viewportRef.current?.focus({ preventScroll: true });
+    }
+  };
 
   const focusTile = (id: string) =>
     viewportRef.current
@@ -356,6 +402,7 @@ export function Canvas({ detail, laid }: { detail: InlayDetail; laid: LaidTiles 
               className="canvas-viewport"
               data-testid="canvas-ground"
               data-tier={tier}
+              data-searching={searchOpen && !previewId ? "true" : undefined}
               role="region"
               aria-label="Canvas. Drag or use the arrow keys to pan, plus and minus to zoom."
               tabIndex={0}
@@ -462,6 +509,15 @@ export function Canvas({ detail, laid }: { detail: InlayDetail; laid: LaidTiles 
                 at={extrusion.at}
                 onPick={pickExtruded}
                 onClose={() => setExtrusion(null)}
+              />
+            )}
+            {searchOpen && (
+              <Omnibar
+                tiles={tiles}
+                clusters={clusters}
+                onChoose={chooseResult}
+                onPreview={setPreviewId}
+                onClose={() => onSearchOpenChange(false)}
               />
             )}
             {menu && <RadialMenu at={menu} onPick={pick} onClose={() => setMenu(null)} />}

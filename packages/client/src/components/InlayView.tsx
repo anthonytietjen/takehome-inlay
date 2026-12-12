@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useInlay } from "../hooks/useInlay";
 import { useLaidTiles } from "../hooks/useLaidTiles";
 import { ApiError } from "../utils/apiClient";
@@ -8,6 +9,7 @@ import { Canvas } from "./Canvas";
 export function InlayView({ inlayId }: { inlayId: string }) {
   const inlay = useInlay(inlayId);
   const laid = useLaidTiles(inlayId);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   if (inlay.isPending) {
     return (
@@ -68,9 +70,14 @@ export function InlayView({ inlayId }: { inlayId: string }) {
   const { inlay: meta } = inlay.data;
   return (
     <>
-      <AppChrome inlayName={meta.name} />
+      <AppChrome inlayName={meta.name} onSearch={() => setSearchOpen(true)} />
       <main>
-        <Canvas detail={inlay.data} laid={laid} />
+        <Canvas
+          detail={inlay.data}
+          laid={laid}
+          searchOpen={searchOpen}
+          onSearchOpenChange={setSearchOpen}
+        />
       </main>
     </>
   );
