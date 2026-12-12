@@ -10,6 +10,7 @@ import {
   TileSchema,
 } from "./domain";
 import { HealthResponseSchema } from "./schemas";
+import { SearchQuerySchema, SearchResponseSchema } from "./search";
 
 export type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE";
 
@@ -22,6 +23,8 @@ export type Endpoint<
   /** Express-style path, e.g. "/api/inlays/:id". */
   path: string;
   params?: TParams;
+  /** Query string params, validated like the body. */
+  query?: z.ZodType;
   /** JSON request body, for POST and PATCH. */
   body?: z.ZodType;
   response: TResponse;
@@ -39,6 +42,13 @@ export const endpoints = {
     path: "/api/inlays/:id",
     params: z.object({ id: IdSchema }),
     response: InlayDetailSchema,
+  },
+  searchInlay: {
+    method: "GET",
+    path: "/api/inlays/:id/search",
+    params: z.object({ id: IdSchema }),
+    query: SearchQuerySchema,
+    response: SearchResponseSchema,
   },
   layTile: {
     method: "POST",

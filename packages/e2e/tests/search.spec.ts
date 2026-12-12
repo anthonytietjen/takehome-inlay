@@ -84,6 +84,7 @@ test.describe("search and teleport", () => {
     for (let i = 0; i < 6; i++) await page.keyboard.press("Shift+ArrowLeft");
     await page.keyboard.press("ControlOrMeta+k");
     await input(page).fill("chamber");
+    await expect(option(page, /Chamber: plate 02/)).toBeVisible();
     await page.keyboard.press("ArrowDown");
     await expect(option(page, /Chamber: plate 02/)).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Enter");
@@ -119,6 +120,54 @@ test.describe("search and teleport", () => {
 
     await page.keyboard.press("ControlOrMeta+k");
     await input(page).fill("untitled");
+    await expect(option(page, /Untitled note/)).toBeVisible();
+  });
+
+  test("asks the api, with the query in the url", async ({ page }) => {
+    await page.keyboard.press("ControlOrMeta+k");
+    const asked = page.waitForRequest(
+      (r) => r.url().includes("/api/inlays/descent/search") && r.url().includes("q=chamber"),
+    );
+    await input(page).fill("chamber");
+    await asked;
+    await expect(option(page, /Chamber: plate 02/)).toBeVisible();
+  });
+
+  test("Enter right after typing chooses the first result once it arrives", async ({ page }) => {
+    await page.keyboard.press("ControlOrMeta+k");
+    await input(page).fill("helmet");
+    await page.keyboard.press("Enter");
+    await expect(omnibar(page)).toHaveCount(0);
+    await expect(tile(page, "Helmet lamp: CU")).toBeFocused();
+  });
+
+  test("leaves out seeded tiles deleted in this browser", async ({ page }) => {
+    await tile(page, "Helmet lamp: CU").focus();
+    await page.keyboard.press("Delete");
+    await expect(tile(page, "Helmet lamp: CU")).toHaveCount(0);
+    await page.keyboard.press("ControlOrMeta+k");
+    await input(page).fill("helmet");
+    await expect(omnibar(page)).toContainText("No matches for “helmet”");
+  });
+
+  test("says so when the search request fails, and still lists laid tiles", async ({ page }) => {
+    const ground = (await page.getByTestId("canvas-ground").boundingBox())!;
+    await page.mouse.click(ground.x + ground.width - 120, ground.y + 140, { button: "right" });
+    await page.getByRole("menuitem", { name: "Thought tile" }).click();
+    await expect(tile(page, "Untitled note")).toHaveAttribute("data-tile-id", /^new-/);
+
+    await page.route("**/api/inlays/*/search*", (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: { code: "INTERNAL_ERROR", message: "Something went wrong", requestId: "e2e" },
+        }),
+      }),
+    );
+    await page.keyboard.press("ControlOrMeta+k");
+    await input(page).fill("untitled");
+    await expect(omnibar(page).getByRole("alert")).toContainText("Couldn't search the inlay");
     await expect(option(page, /Untitled note/)).toBeVisible();
   });
 });

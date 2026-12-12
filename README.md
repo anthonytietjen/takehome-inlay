@@ -21,7 +21,7 @@ The design handoff describes a full product. I built the core loop first (the ca
 - **States:** skeleton loading, a first-run empty inlay with three starter presets, not found and error dialogs
 - **Creating tiles:** the radial menu (right-click), and extruding from an edge bead by click or drag, with ratio snapping
 - **Arranging:** move clusters and floating tiles, link tiles with filaments, delete, and undo or redo (⌘Z, ⇧⌘Z)
-- **Getting around:** ⌘K search that flies the camera to a result, the Altitude minimap (M) and edge markers for clusters out of view
+- **Getting around:** ⌘K search that flies the camera to a result (searched on the api with `?q=&limit=`, plus tiles laid in the browser), the Altitude minimap (M) and edge markers for clusters out of view
 - **Dock:** Select, Pan, Lasso (select several tiles to move or delete together) and Link
 - **Comments:** pins and threads from the radial menu's Comment petal
 - **Keyboard:** Tab and arrow keys between tiles, and a shortcut for each action (`?` lists them)

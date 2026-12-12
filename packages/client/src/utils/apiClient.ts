@@ -32,12 +32,24 @@ export function fillPath(path: string, params: Record<string, string> = {}): str
   });
 }
 
+/** "?q=shaft&limit=20" from { q: "shaft", limit: 20 }, or "" for none. */
+export function queryString(query: Record<string, string | number> = {}): string {
+  const search = new URLSearchParams(
+    Object.entries(query).map(([key, value]) => [key, String(value)]),
+  ).toString();
+  return search ? `?${search}` : "";
+}
+
 export type CallOptions = {
   /** Values for the endpoint's path params, e.g. { id: "descent" }. */
   params?: Record<string, string>;
+  /** Query string params, e.g. { q: "shaft", limit: 20 }. */
+  query?: Record<string, string | number>;
   /** Sent as JSON, for POST and PATCH endpoints. */
   body?: unknown;
   baseUrl?: string;
+  /** Cancels the request, e.g. when TanStack Query drops a stale search. */
+  signal?: AbortSignal;
 };
 
 /**
@@ -46,13 +58,14 @@ export type CallOptions = {
  */
 export async function call<TSchema extends z.ZodType>(
   endpoint: Endpoint<TSchema>,
-  { params, body, baseUrl = API_BASE_URL }: CallOptions = {},
+  { params, query, body, baseUrl = API_BASE_URL, signal }: CallOptions = {},
 ): Promise<z.infer<TSchema>> {
-  const url = buildUrl(baseUrl, fillPath(endpoint.path, params));
+  const url = buildUrl(baseUrl, fillPath(endpoint.path, params) + queryString(query));
   let res: Response;
   try {
     res = await fetch(url, {
       method: endpoint.method,
+      signal,
       ...(body !== undefined && {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
