@@ -133,4 +133,30 @@ test.describe("filaments", () => {
     await expect(page.locator("[data-port-for]")).toHaveCount(0);
     await expect(filaments(page)).toHaveCount(1);
   });
+
+  test("ports look like the design: dormant recesses that light on approach, seated pads lit", async ({
+    page,
+  }) => {
+    const zoomLevel = parseInt((await page.getByTestId("zoom-level").textContent())!, 10) / 100;
+    await tile(page, BEATS).hover();
+    const east = page
+      .locator(`[data-port-for="${await tileId(page, BEATS)}"][data-side="east"]`)
+      .first();
+    const box = (await east.boundingBox())!;
+    expect(box.width).toBeCloseTo(14 * zoomLevel, 0);
+    expect(box.height).toBeCloseTo(34 * zoomLevel, 0);
+    // Milled into the rim: mostly inside the tile's edge.
+    const beats = (await tile(page, BEATS).boundingBox())!;
+    expect(box.x + box.width / 2).toBeLessThan(beats.x + beats.width);
+    await expect(east).toHaveCSS("background-image", /linear-gradient/);
+    await expect(east).not.toHaveAttribute("data-lit");
+
+    // Within 64px (in canvas pixels) the pad lights; it isn't a hover.
+    await page.mouse.move(box.x + box.width / 2 - 40 * zoomLevel, box.y + box.height / 2);
+    await expect(east).toHaveAttribute("data-lit", "true");
+
+    // A seated filament ends in a lit pad with its ink core.
+    await expect(filaments(page).locator(".port-pad")).toHaveCount(2);
+    await expect(filaments(page).locator(".port-core")).toHaveCount(2);
+  });
 });

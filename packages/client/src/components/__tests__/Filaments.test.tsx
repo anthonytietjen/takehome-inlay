@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DockingPorts, FilamentLayer } from "../Filaments";
 
@@ -22,9 +22,12 @@ describe("FilamentLayer", () => {
     expect(filament).toHaveAttribute("data-from", "a");
     expect(container.querySelector(".filament-line")).toHaveAttribute(
       "d",
-      "M200 25 C 280 25, 320 25, 400 25",
+      // Each end sits 3px inside the rim, in the middle of its pad.
+      "M197 25 C 279.4 25, 320.6 25, 403 25",
     );
     expect(container.querySelector(".filament-pulse")).not.toBeNull();
+    expect(container.querySelectorAll(".port-pad")).toHaveLength(2);
+    expect(container.querySelectorAll(".port-core")).toHaveLength(2);
   });
 
   it("draws a draft to the pointer, or seated on its target", () => {
@@ -80,5 +83,34 @@ describe("DockingPorts", () => {
     const { container } = render(<DockingPorts tile={a} onDrag={onDrag} onDrop={vi.fn()} />);
     fireEvent.pointerDown(container.querySelector(".port")!, { button: 2 });
     expect(onDrag).not.toHaveBeenCalled();
+  });
+
+  it("lights the port the pointer comes within 64px of", () => {
+    const { container } = render(<DockingPorts tile={a} onDrag={vi.fn()} onDrop={vi.fn()} />);
+    const ports = [...container.querySelectorAll<HTMLElement>(".port")];
+    // jsdom has no layout: place each port where it sits, at zoom 1.
+    ports.forEach((el) => {
+      const x = parseFloat(el.style.left);
+      const y = parseFloat(el.style.top);
+      const across = el.dataset.side === "north" || el.dataset.side === "south";
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue(
+        new DOMRect(
+          x - (across ? 17 : 7),
+          y - (across ? 7 : 17),
+          across ? 34 : 14,
+          across ? 14 : 34,
+        ),
+      );
+    });
+    act(() => {
+      window.dispatchEvent(new PointerEvent("pointermove", { clientX: 250, clientY: 25 }));
+    });
+    const lit = container.querySelector("[data-lit]") as HTMLElement;
+    expect(lit.dataset.side).toBe("east");
+    expect(lit.style.top).toBe("25px");
+    act(() => {
+      window.dispatchEvent(new PointerEvent("pointermove", { clientX: 900, clientY: 900 }));
+    });
+    expect(container.querySelector("[data-lit]")).toBeNull();
   });
 });

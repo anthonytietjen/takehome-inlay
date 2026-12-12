@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anchorsFor, filamentPath, linkBetween, nearestPort, portsOf } from "../filaments";
+import { anchorsFor, filamentPath, linkBetween, nearestPort, portsOf, seatOf } from "../filaments";
 
 const left = { x: 0, y: 0, w: 200, h: 100 };
 const right = { x: 400, y: 0, w: 200, h: 100 };
@@ -48,6 +48,13 @@ describe("filamentPath", () => {
     expect(filamentPath({ side: "south", x: 0, y: 0 }, { x: 10, y: 0 })).toBe(
       "M0 0 C 0 36, 10 0, 10 0",
     );
+  });
+});
+
+describe("seatOf", () => {
+  it("moves a port 3px inside the rim, to the middle of its pad", () => {
+    expect(seatOf({ side: "east", x: 200, y: 25 })).toEqual({ side: "east", x: 197, y: 25 });
+    expect(seatOf({ side: "north", x: 50, y: 0 })).toEqual({ side: "north", x: 50, y: 3 });
   });
 });
 
