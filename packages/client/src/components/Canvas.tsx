@@ -1229,7 +1229,7 @@ export function Canvas({
               {laid.error && (
                 <div role="alert" className="toast">
                   <span className="tag tag-signal">Needs you</span>
-                  <span className="body">Couldn't lay the tile. {laid.error}</span>
+                  <span className="body">{laid.error}</span>
                   <button
                     type="button"
                     className="readout-button mono-label"

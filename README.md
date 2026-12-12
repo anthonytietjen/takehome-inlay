@@ -259,8 +259,8 @@ For this first version, the counters are kept in memory, so on Vercel each funct
 Extras from the brief's "Standing Out" list:
 
 - **End-to-end type safety:** the client and api share Zod schemas and types from `shared`, checked at compile time and at runtime.
-- **Optimistic updates with rollback:** a laid tile shows at once and rolls back, with the api's error, if the call fails.
-- **Local persistence:** laid tiles, moves, links, deletes and comments are kept in the browser per inlay, so they survive a reload.
+- **Optimistic updates with rollback:** edits (laying, moving, deleting, linking, commenting) show at once and go to the api; one the api refuses rolls back with its reason. Undo sends the opposite request.
+- **Local persistence:** laid tiles, moves, links, deletes and comments are kept in the browser per inlay, so they survive a reload. Offline, edits keep working and the header reads Offline · Saved.
 - **Keyboard-first navigation:** Tab and arrow keys between tiles, ⌘K search, ⇧↵ for the radial menu, ⌥ + arrow to extrude, ⇧ + arrow to move, and Esc to back out.
 - **Micro-interactions:** 420ms camera flights, a pulse along a filament when it connects, a 4% overshoot when an extruded tile locks, and a white rim flash when an image finishes.
 
@@ -285,9 +285,10 @@ To deploy, import the GitHub repo in Vercel and keep the default settings; `verc
  - **npm workspaces** for the monorepo. Alternatives include pnpm and Yarn workspaces.
  - **ESLint and Prettier** for linting and formatting. Alternatives include Biome.
  - **Vercel** for deployment (static client, api as Vercel Functions). Alternatives include Render and Fly.io.
- - **Laid tiles, deletions, moves, filaments and comments are kept in the browser** (localStorage), and the api only validates and stamps laid tiles. The mock api has no database, and Vercel Functions don't share memory, so a tile stored on one instance could vanish on the next request. Like job ids, a laid tile's id names its kind, so any instance can generate it. Postgres (see Next Steps) would replace this.
+ - **Edits go to the api as REST resources, and the browser keeps the result** (localStorage). `PATCH` and `DELETE /api/tiles/:id` move and delete tiles, `/api/inlays/:id/links` and `/api/links/:id` draw and cut filaments, and `/api/inlays/:id/comments` and `/api/comments/:id` start, reply to, resolve and take back threads. The api checks each edit with Zod and stamps it, but stores nothing: the mock has no database, and Vercel Functions don't share memory, so an edit stored on one instance could vanish on the next request. Like job ids, the ids the client makes (`new-<kind>-…`, `link-…`, `comment-…`) carry enough for any instance to check them. A refused edit (400 or 404) rolls back; offline, rate limited or a server error, it stays in the browser. Postgres (see Next Steps) would store them.
 
 ## Next Steps
+ - **An outbox for offline edits:** edits made offline are kept in the browser but not sent later. Queue them and send them on reconnect, in order.
  - **Postgres** in place of the in-memory store, behind the existing repository interface in `packages/api`. The data is relational (inlays → clusters → tiles), and JSONB columns can hold each tile kind's content.
  - **Job queue** (e.g. BullMQ on Redis) for image generation, so jobs survive restarts
  - **Real-time multiplayer** (cursors, presence, comments) over WebSockets, as described in the design spec
