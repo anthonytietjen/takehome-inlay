@@ -7,6 +7,7 @@ import { useGeneration } from "../hooks/useGeneration";
 import { gradeFilter, gradeOverlays } from "../utils/grade";
 import { STATUS_LABELS } from "../utils/tileLabels";
 import { NewPill, TileStatus } from "./TileStatus";
+import { useIsSelected } from "../hooks/useSelection";
 
 type ImageTileData = Extract<Tile, { kind: "image" }>;
 
@@ -26,6 +27,7 @@ export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSPro
   const { job, error, isStarting, generate } = useGeneration(tile.id);
   const { settings: grade } = useClusterGrade(tile.clusterId);
   const frozen = useControlsFrozen();
+  const selected = useIsSelected(tile.id);
   const takeAutostart = useAutostart();
 
   // A starter's first plate starts generating as it appears (spec 07).
@@ -69,6 +71,7 @@ export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSPro
       aria-label={tile.title}
       aria-roledescription="Image tile"
       data-tile-id={tile.id}
+      data-selected={selected || undefined}
       tabIndex={0}
       style={style}
       // Replays the lock flash for each finished job.
@@ -83,6 +86,8 @@ export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSPro
           <TileStatus label="Refining" tone="accent" pulse />
         ) : running ? (
           <TileStatus label="Queued" tone="ink" pulse />
+        ) : selected ? (
+          <TileStatus label="Selected" tone="selected" />
         ) : (
           <TileStatus label={job ? "Resting" : STATUS_LABELS[tile.status]} />
         )}

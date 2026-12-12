@@ -4,14 +4,15 @@ import { describe, expect, it, vi } from "vitest";
 import { Dock } from "../Dock";
 
 describe("Dock", () => {
-  it("shows the tools with the current one pressed, Map as a toggle, and Lasso not built", async () => {
+  it("shows the tools with the current one pressed, and Map as a toggle", async () => {
     const onTool = vi.fn();
     const onMap = vi.fn();
     render(<Dock tool="pan" onTool={onTool} mapOpen={false} onMap={onMap} empty={false} />);
     expect(screen.getByRole("toolbar", { name: "Tools" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Pan" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Select" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("button", { name: "Lasso" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Lasso" }));
+    expect(onTool).toHaveBeenCalledWith("lasso");
     expect(screen.getByRole("button", { name: "Map" })).toHaveAttribute("aria-pressed", "false");
     await userEvent.click(screen.getByRole("button", { name: "Map" }));
     expect(onMap).toHaveBeenCalled();

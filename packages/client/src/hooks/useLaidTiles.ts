@@ -85,7 +85,9 @@ export type Change =
   | { kind: "unlink"; link: Link; seeded: boolean }
   | { kind: "move"; name: string; before: Placement[]; after: Placement[] }
   | { kind: "comment"; thread: Comment }
-  | { kind: "resolve"; thread: Comment };
+  | { kind: "resolve"; thread: Comment }
+  /** Several changes as one step (deleting a selection). Undone in reverse. */
+  | { kind: "batch"; name: string; changes: Change[] };
 
 /** Marks a draft's ids as pending, cluster links included. */
 function asPending({ clusters, tiles }: LaidStarter): LaidStarter {
@@ -148,6 +150,8 @@ export type LaidTiles = {
   move: (name: string, before: Placement[], after: Placement[]) => void;
   /** Deletes a tile: a laid one goes, a seeded one is hidden. */
   remove: (tile: Tile) => void;
+  /** Deletes several tiles as one undo step, named for the notice ("2 tiles"). */
+  removeAll: (tiles: Tile[], name: string) => void;
   /** Undoes the last layout change, returning it (or null when there's none). */
   undo: () => Change | null;
   /** Redoes the last undone change. */
@@ -289,6 +293,11 @@ export function useLaidTiles(inlayId: string): LaidTiles {
         );
         return;
       }
+      case "batch": {
+        const steps = forwards ? change.changes : [...change.changes].reverse();
+        for (const step of steps) apply(step, forwards);
+        return;
+      }
       case "remove": {
         const { tile } = change;
         // A laid tile leaves the list; a seeded one joins the deleted ids.
@@ -384,6 +393,12 @@ export function useLaidTiles(inlayId: string): LaidTiles {
     remove: (tile: Tile) => {
       if (isPending(tile)) return;
       perform({ kind: "remove", tile, laid: laid.tiles.some((t) => t.id === tile.id) });
+    },
+    removeAll: (tiles: Tile[], name: string) => {
+      const changes: Change[] = tiles
+        .filter((t) => !isPending(t))
+        .map((tile) => ({ kind: "remove", tile, laid: laid.tiles.some((t) => t.id === tile.id) }));
+      if (changes.length > 0) perform({ kind: "batch", name, changes });
     },
     link: (from: string, to: string) => {
       const link = { id: `link-${Date.now().toString(36)}-${from}-${to}`, from, to };

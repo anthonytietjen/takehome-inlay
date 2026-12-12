@@ -56,6 +56,8 @@ import { Radar } from "./Radar";
 import { OffscreenMarkers } from "./OffscreenMarkers";
 import { useJobStates } from "../hooks/useJobStates";
 import { viewOf } from "../utils/radar";
+import { lassoed, loopPath, selectionName } from "../utils/lasso";
+import { SelectedTileIdsContext } from "../hooks/useSelection";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { TileCard } from "./TileCard";
 
@@ -110,6 +112,8 @@ function describe(change: Change, undone: boolean, titleOf: (id: string) => stri
     }
     case "remove":
       return `${undone ? "Restored" : "Deleted"} ${change.tile.title}`;
+    case "batch":
+      return `${undone ? "Restored" : "Deleted"} ${change.name}`;
     case "move":
       return `${undone ? "Moved back" : "Moved"} ${change.name}`;
     case "comment":
@@ -203,6 +207,12 @@ export function Canvas({
   }, [tiles, jobs]);
   const tool: Tool = spaceHeld ? "pan" : chosenTool;
   const linkDrag = useRef(false);
+  // The selection (the Lasso, S, ⇧ click, ⌘A), and the loop being drawn, in window pixels.
+  const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
+  const [loop, setLoop] = useState<{ x: number; y: number }[] | null>(null);
+  const loopAdds = useRef(false);
+  // The points as they arrive: moves can come faster than renders.
+  const loopPoints = useRef<{ x: number; y: number }[]>([]);
   const empty = tiles.length === 0;
   useEffect(() => {
     if (empty) return;
@@ -415,8 +425,75 @@ export function Canvas({
     setNotice({ text: `Moved ${name}`, undo: true });
   };
 
+  /** The selected tiles that can move or go (not ones still being laid). */
+  const selectedTiles = placed.filter((t) => selection.has(t.id) && !isPending(t));
+  const selectedName = selectionName(selectedTiles.map((t) => t.title));
+
+  /** What moving the selection carries: each selected tile's body (a cluster moves whole). */
+  const selectionBodies = () => {
+    const all = new Map<string, Tile>();
+    for (const t of selectedTiles) for (const m of bodyOf(t, placed)) all.set(m.id, m);
+    return [...all.values()];
+  };
+
+  const select = (ids: Iterable<string>) => {
+    const next = new Set(ids);
+    setSelection(next);
+    const titles = placed.filter((t) => next.has(t.id)).map((t) => t.title);
+    setNotice({
+      text:
+        titles.length === 0
+          ? "Nothing selected"
+          : `${selectionName(titles)} selected: drag or ⇧ arrows move, ⌫ deletes, Esc clears`,
+    });
+  };
+
+  const clearSelection = () => {
+    if (selection.size === 0) return;
+    setSelection(new Set());
+    setNotice(null);
+  };
+
+  const toggleSelected = (id: string) => {
+    const next = new Set(selection);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    select(next);
+  };
+
+  /** Deletes the selection as one undo step. */
+  const deleteSelection = () => {
+    if (selectedTiles.length === 0) return;
+    laid.removeAll(selectedTiles, selectedName);
+    setSelection(new Set());
+    setNotice({ text: `Deleted ${selectedName}`, undo: true });
+    viewportRef.current?.focus({ preventScroll: true });
+  };
+
+  /** Ends a lasso: the tiles whose centres it loops are selected (added to, with ⇧). */
+  const finishLoop = (points: { x: number; y: number }[]) => {
+    const taken = lassoed(
+      placed.filter((t) => !isPending(t)),
+      points.map(toCanvas),
+    ).map((t) => t.id);
+    select(loopAdds.current ? [...selection, ...taken] : taken);
+    loopPoints.current = [];
+    setLoop(null);
+    setTool("select");
+  };
+
   /** The body a press starts to drag: a cluster by its label, a floating tile by its header. */
   const grabbed = (target: Element): { members: Tile[]; name: string } | null => {
+    const body = grabbedBody(target);
+    // Grabbing part of the selection carries the whole selection.
+    if (body && body.members.some((t) => selection.has(t.id))) {
+      const all = new Map([...body.members, ...selectionBodies()].map((t) => [t.id, t]));
+      return { members: [...all.values()], name: selectedName };
+    }
+    return body;
+  };
+
+  const grabbedBody = (target: Element): { members: Tile[]; name: string } | null => {
     // Moving is layout, not a tile control, so it works at all zoom tiers.
     const clusterId = target.closest<HTMLElement>("[data-cluster-id]")?.dataset.clusterId;
     if (clusterId && target.closest(".cluster-label")) {
@@ -455,6 +532,27 @@ export function Canvas({
   const pointerHandlers = {
     ...handlers,
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      if (tool === "lasso" && e.button === 0) {
+        e.preventDefault();
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        e.currentTarget.focus({ preventScroll: true });
+        loopAdds.current = e.shiftKey;
+        loopPoints.current = [{ x: e.clientX, y: e.clientY }];
+        setLoop(loopPoints.current);
+        return;
+      }
+      if (tool === "select" && e.button === 0) {
+        const target = e.target as Element;
+        const tileId = target.closest<HTMLElement>("[data-tile-id]")?.dataset.tileId;
+        if (e.shiftKey && tileId && !target.closest("button, input, textarea, a, label")) {
+          // ⇧ click adds a tile to the selection, or takes it out.
+          e.preventDefault();
+          toggleSelected(tileId);
+          return;
+        }
+        if (!tileId && !target.closest("button, input, textarea, a, .cluster-label, .comment-card"))
+          clearSelection();
+      }
       if (tool === "link" && e.button === 0) {
         const client = { x: e.clientX, y: e.clientY };
         const from = tileUnder(client);
@@ -488,6 +586,15 @@ export function Canvas({
       };
     },
     onPointerMove: (e: PointerEvent<HTMLElement>) => {
+      if (loopPoints.current.length > 0) {
+        const points = loopPoints.current;
+        const last = points[points.length - 1]!;
+        if (Math.hypot(e.clientX - last.x, e.clientY - last.y) >= 4) {
+          loopPoints.current = [...points, { x: e.clientX, y: e.clientY }];
+          setLoop(loopPoints.current);
+        }
+        return;
+      }
       if (linkDrag.current && linking) {
         dragFilament(linking.from, linking.port, { x: e.clientX, y: e.clientY });
         return;
@@ -506,6 +613,10 @@ export function Canvas({
       if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) cancelLongPress();
     },
     onPointerUp: (e: PointerEvent<HTMLElement>) => {
+      if (loopPoints.current.length > 0) {
+        finishLoop([...loopPoints.current, { x: e.clientX, y: e.clientY }]);
+        return;
+      }
       if (linkDrag.current) {
         linkDrag.current = false;
         dropFilament({ x: e.clientX, y: e.clientY });
@@ -522,6 +633,8 @@ export function Canvas({
       cancelLongPress();
     },
     onPointerCancel: (e: PointerEvent<HTMLElement>) => {
+      loopPoints.current = [];
+      setLoop(null);
       if (linkDrag.current) {
         linkDrag.current = false;
         setLinking(null);
@@ -743,6 +856,40 @@ export function Canvas({
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     const target = e.target as HTMLElement;
+    // Selection keys, on the canvas or a tile (not inside a tile's controls).
+    const onTile = target.matches("[data-tile-id]");
+    if ((target === e.currentTarget || onTile) && !linking?.viaKeyboard) {
+      const mod = e.metaKey || e.ctrlKey;
+      const arrow = ARROW_DIRECTIONS[e.key];
+      if (mod && !e.altKey && e.key.toLowerCase() === "a") {
+        select(placed.filter((t) => !isPending(t)).map((t) => t.id));
+        e.preventDefault();
+        return;
+      }
+      if (onTile && !mod && !e.altKey && e.key.toLowerCase() === "s") {
+        toggleSelected(target.dataset.tileId!);
+        e.preventDefault();
+        return;
+      }
+      if (selectedTiles.length > 0) {
+        if (e.shiftKey && arrow && !mod && !e.altKey) {
+          const step = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[arrow];
+          moveBody(selectionBodies(), selectedName, step[0]! * MOVE_STEP, step[1]! * MOVE_STEP);
+          e.preventDefault();
+          return;
+        }
+        if (e.key === "Delete" || e.key === "Backspace") {
+          deleteSelection();
+          e.preventDefault();
+          return;
+        }
+        if (e.key === "Escape") {
+          clearSelection();
+          e.preventDefault();
+          return;
+        }
+      }
+    }
     if (target === e.currentTarget) {
       if (e.key === "Enter" && e.shiftKey) {
         const box = e.currentTarget.getBoundingClientRect();
@@ -824,249 +971,268 @@ export function Canvas({
     <ClusterGradeContext value={grades}>
       <CanvasTierContext value={tier}>
         <LaidTileIdsContext value={laidIds}>
-          <AutostartContext value={laid.takeAutostart}>
-            <div
-              ref={viewportRef}
-              className="canvas-viewport"
-              data-testid="canvas-ground"
-              data-tier={tier}
-              data-tool={tool}
-              data-searching={searchOpen && !previewId ? "true" : undefined}
-              role="region"
-              aria-label="Canvas. Drag or use the arrow keys to pan, plus and minus to zoom."
-              tabIndex={0}
-              onKeyDown={onKeyDown}
-              style={
-                camera
-                  ? {
-                      backgroundPosition: `${camera.tx}px ${camera.ty}px`,
-                      backgroundSize: `${GRID * camera.zoom}px ${GRID * camera.zoom}px`,
-                    }
-                  : undefined
-              }
-              onContextMenu={onContextMenu}
-              onPointerOver={(e) => {
-                const el = (e.target as Element).closest<HTMLElement>(
-                  "[data-tile-id], [data-bead-for], [data-port-for]",
-                );
-                setHovered(
-                  el
-                    ? (el.dataset.tileId ?? el.dataset.beadFor ?? el.dataset.portFor ?? null)
-                    : null,
-                );
-              }}
-              onPointerLeave={() => setHovered(null)}
-              {...pointerHandlers}
-            >
+          <SelectedTileIdsContext value={selection}>
+            <AutostartContext value={laid.takeAutostart}>
               <div
-                className="canvas"
+                ref={viewportRef}
+                className="canvas-viewport"
+                data-testid="canvas-ground"
+                data-tier={tier}
+                data-tool={tool}
+                data-searching={searchOpen && !previewId ? "true" : undefined}
+                role="region"
+                aria-label="Canvas. Drag or use the arrow keys to pan, plus and minus to zoom."
+                tabIndex={0}
+                onKeyDown={onKeyDown}
                 style={
                   camera
-                    ? ({
-                        transform: `translate(${camera.tx}px, ${camera.ty}px) scale(${camera.zoom})`,
-                        "--zoom": camera.zoom,
-                      } as CSSProperties)
-                    : { visibility: "hidden" }
+                    ? {
+                        backgroundPosition: `${camera.tx}px ${camera.ty}px`,
+                        backgroundSize: `${GRID * camera.zoom}px ${GRID * camera.zoom}px`,
+                      }
+                    : undefined
                 }
-              >
-                {clusters.map((cluster) => {
-                  const members = readingOrder(tiles.filter((t) => t.clusterId === cluster.id));
-                  if (members.length === 0) return null;
-                  const bed = boundsOf(members, CLUSTER_PADDING);
-                  return (
-                    <div key={cluster.id} data-cluster-id={cluster.id}>
-                      <div
-                        className="cluster-label"
-                        data-testid="cluster-label"
-                        title="Drag to move the cluster"
-                        style={{ left: bed.x, top: bed.y - LABEL_OFFSET }}
-                      >
-                        <Grip />
-                        <span className="cluster-name">{cluster.name}</span>
-                        <span className="tag tag-ink">{members.length} tiles</span>
-                      </div>
-                      <section
-                        role="group"
-                        aria-label={cluster.name}
-                        className="cluster"
-                        style={position(bed)}
-                      >
-                        {members.map((tile) => (
-                          <PlacedTile key={tile.id} tile={tile} origin={bed} />
-                        ))}
-                      </section>
-                    </div>
+                onContextMenu={onContextMenu}
+                onPointerOver={(e) => {
+                  const el = (e.target as Element).closest<HTMLElement>(
+                    "[data-tile-id], [data-bead-for], [data-port-for]",
                   );
-                })}
-                {readingOrder(floating).map((tile) => (
-                  <PlacedTile key={tile.id} tile={tile} origin={{ x: 0, y: 0, w: 0, h: 0 }} />
-                ))}
-                <FilamentLayer links={links} tiles={tiles} draft={linking} pulseId={pulseId} />
-                {threads.map((t) => (
-                  <CommentPin
-                    key={t.id}
-                    at={t}
-                    commentId={t.id}
-                    label={`Comment by ${t.messages[0]!.author}: ${t.messages[0]!.text.slice(0, 60)}`}
-                    open={openComment === t.id}
-                    onToggle={() => (openComment === t.id ? closeComment() : setOpenComment(t.id))}
-                  />
-                ))}
-                {draft && (
-                  <CommentPin
-                    at={draft}
-                    commentId={DRAFT}
-                    label="New comment"
-                    open
-                    onToggle={closeComment}
-                  />
-                )}
-                {(() => {
-                  const open = threads.find((t) => t.id === openComment);
-                  if (open)
-                    return (
-                      <CommentCard
-                        key={open.id}
-                        at={open}
-                        thread={open}
-                        commentId={open.id}
-                        onPost={postComment}
-                        onResolve={() => resolveComment(open)}
-                        onClose={closeComment}
-                      />
-                    );
-                  if (openComment === DRAFT && draft)
-                    return (
-                      <CommentCard
-                        key={DRAFT}
-                        at={draft}
-                        thread={null}
-                        commentId={DRAFT}
-                        onPost={postComment}
-                        onResolve={() => {}}
-                        onClose={closeComment}
-                      />
-                    );
-                  return null;
-                })()}
-                {(linking?.from ?? hoveredTile) &&
-                  tier === "Interactive" &&
-                  !linking?.viaKeyboard && (
-                    <DockingPorts
-                      tile={linking?.from ?? hoveredTile!}
-                      onDrag={(port, at) => dragFilament(linking?.from ?? hoveredTile!, port, at)}
-                      onDrop={dropFilament}
-                    />
-                  )}
-                {hoveredTile &&
-                  !linking &&
-                  extrusion?.phase !== "choosing" &&
-                  tier === "Interactive" && (
-                    <ExtrudeBeads
-                      tile={hoveredTile}
-                      sides={freeSides(hoveredTile, tiles)}
-                      onExtrude={(side) => extrude(hoveredTile, side, false)}
-                      onDrag={(side, at) => dragExtrude(hoveredTile, side, at)}
-                      onDragEnd={endDrag}
-                    />
-                  )}
-                {extrusion && (
-                  <ExtrudeGhost
-                    rect={extrusion.ghost}
-                    label={extrusion.label}
-                    locked={extrusion.phase === "choosing"}
-                  />
-                )}
-              </div>
-            </div>
-            {camera && (
-              <CameraReadout
-                camera={camera}
-                viewport={viewportRef}
-                onCycleZoom={cycleZoom}
-                onReset={fit}
-                onShowShortcuts={() => setShortcutsOpen(true)}
-                onResetScene={laid.edited ? laid.reset : undefined}
-                resetSceneLabel={
-                  detail.tiles.length === 0 ? "Back to the empty void" : "Reset scene"
-                }
-              />
-            )}
-            <Dock
-              tool={tool}
-              onTool={setTool}
-              mapOpen={mapOpen}
-              onMap={() => setMapOpen((open) => !open)}
-              empty={empty}
-            />
-            {camera && !empty && (
-              <OffscreenMarkers
-                clusters={clusters
-                  .map((cluster) => ({
-                    cluster,
-                    tiles: tiles.filter((t) => t.clusterId === cluster.id).length,
-                  }))
-                  .filter((c) => c.tiles > 0)
-                  .map((c) => ({ ...c, rect: clusterRect(c.cluster) }))}
-                view={viewOf(camera, viewport)}
-                viewport={viewport}
-                onFly={flyToCluster}
-              />
-            )}
-            {mapOpen && !empty && camera && (
-              <Radar
-                tiles={tiles}
-                clusters={clusters}
-                scene={scene}
-                view={viewOf(camera, viewport)}
-                markers={markers}
-                onCentre={centreOn}
-                onCluster={flyToCluster}
-              />
-            )}
-            {tiles.length === 0 && <FirstRun onPick={layStarter} />}
-            {notice && (
-              <div role="status" className="toast">
-                <span className="mono-label">{notice.text}</span>
-                {notice.undo && (
-                  <button type="button" className="readout-button mono-label" onClick={undo}>
-                    Undo <kbd className="kbd">⌘Z</kbd>
-                  </button>
-                )}
-              </div>
-            )}
-            {extrusion?.phase === "choosing" && (
-              <ExtrudePicker
-                at={extrusion.at}
-                onPick={pickExtruded}
-                onClose={() => setExtrusion(null)}
-              />
-            )}
-            {searchOpen && (
-              <Omnibar
-                tiles={tiles}
-                clusters={clusters}
-                onChoose={chooseResult}
-                onPreview={setPreviewId}
-                onClose={() => onSearchOpenChange(false)}
-              />
-            )}
-            {menu && <RadialMenu at={menu} onPick={pick} onClose={() => setMenu(null)} />}
-            {laid.error && (
-              <div role="alert" className="toast">
-                <span className="tag tag-signal">Needs you</span>
-                <span className="body">Couldn't lay the tile. {laid.error}</span>
-                <button
-                  type="button"
-                  className="readout-button mono-label"
-                  onClick={laid.dismissError}
+                  setHovered(
+                    el
+                      ? (el.dataset.tileId ?? el.dataset.beadFor ?? el.dataset.portFor ?? null)
+                      : null,
+                  );
+                }}
+                onPointerLeave={() => setHovered(null)}
+                {...pointerHandlers}
+              >
+                <div
+                  className="canvas"
+                  style={
+                    camera
+                      ? ({
+                          transform: `translate(${camera.tx}px, ${camera.ty}px) scale(${camera.zoom})`,
+                          "--zoom": camera.zoom,
+                        } as CSSProperties)
+                      : { visibility: "hidden" }
+                  }
                 >
-                  Dismiss
-                </button>
+                  {clusters.map((cluster) => {
+                    const members = readingOrder(tiles.filter((t) => t.clusterId === cluster.id));
+                    if (members.length === 0) return null;
+                    const bed = boundsOf(members, CLUSTER_PADDING);
+                    return (
+                      <div key={cluster.id} data-cluster-id={cluster.id}>
+                        <div
+                          className="cluster-label"
+                          data-testid="cluster-label"
+                          title="Drag to move the cluster"
+                          style={{ left: bed.x, top: bed.y - LABEL_OFFSET }}
+                        >
+                          <Grip />
+                          <span className="cluster-name">{cluster.name}</span>
+                          <span className="tag tag-ink">{members.length} tiles</span>
+                        </div>
+                        <section
+                          role="group"
+                          aria-label={cluster.name}
+                          className="cluster"
+                          style={position(bed)}
+                        >
+                          {members.map((tile) => (
+                            <PlacedTile key={tile.id} tile={tile} origin={bed} />
+                          ))}
+                        </section>
+                      </div>
+                    );
+                  })}
+                  {readingOrder(floating).map((tile) => (
+                    <PlacedTile key={tile.id} tile={tile} origin={{ x: 0, y: 0, w: 0, h: 0 }} />
+                  ))}
+                  <FilamentLayer links={links} tiles={tiles} draft={linking} pulseId={pulseId} />
+                  {tiles
+                    .filter((t) => selection.has(t.id))
+                    .map((t) => (
+                      <span
+                        key={`corners-${t.id}`}
+                        className="selection-corners"
+                        data-testid="selection-corners"
+                        style={{ left: t.x, top: t.y, width: t.w, height: t.h }}
+                      />
+                    ))}
+                  {threads.map((t) => (
+                    <CommentPin
+                      key={t.id}
+                      at={t}
+                      commentId={t.id}
+                      label={`Comment by ${t.messages[0]!.author}: ${t.messages[0]!.text.slice(0, 60)}`}
+                      open={openComment === t.id}
+                      onToggle={() =>
+                        openComment === t.id ? closeComment() : setOpenComment(t.id)
+                      }
+                    />
+                  ))}
+                  {draft && (
+                    <CommentPin
+                      at={draft}
+                      commentId={DRAFT}
+                      label="New comment"
+                      open
+                      onToggle={closeComment}
+                    />
+                  )}
+                  {(() => {
+                    const open = threads.find((t) => t.id === openComment);
+                    if (open)
+                      return (
+                        <CommentCard
+                          key={open.id}
+                          at={open}
+                          thread={open}
+                          commentId={open.id}
+                          onPost={postComment}
+                          onResolve={() => resolveComment(open)}
+                          onClose={closeComment}
+                        />
+                      );
+                    if (openComment === DRAFT && draft)
+                      return (
+                        <CommentCard
+                          key={DRAFT}
+                          at={draft}
+                          thread={null}
+                          commentId={DRAFT}
+                          onPost={postComment}
+                          onResolve={() => {}}
+                          onClose={closeComment}
+                        />
+                      );
+                    return null;
+                  })()}
+                  {(linking?.from ?? hoveredTile) &&
+                    tier === "Interactive" &&
+                    !linking?.viaKeyboard && (
+                      <DockingPorts
+                        tile={linking?.from ?? hoveredTile!}
+                        onDrag={(port, at) => dragFilament(linking?.from ?? hoveredTile!, port, at)}
+                        onDrop={dropFilament}
+                      />
+                    )}
+                  {hoveredTile &&
+                    !linking &&
+                    extrusion?.phase !== "choosing" &&
+                    tier === "Interactive" && (
+                      <ExtrudeBeads
+                        tile={hoveredTile}
+                        sides={freeSides(hoveredTile, tiles)}
+                        onExtrude={(side) => extrude(hoveredTile, side, false)}
+                        onDrag={(side, at) => dragExtrude(hoveredTile, side, at)}
+                        onDragEnd={endDrag}
+                      />
+                    )}
+                  {extrusion && (
+                    <ExtrudeGhost
+                      rect={extrusion.ghost}
+                      label={extrusion.label}
+                      locked={extrusion.phase === "choosing"}
+                    />
+                  )}
+                </div>
               </div>
-            )}
-            <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-          </AutostartContext>
+              {camera && (
+                <CameraReadout
+                  camera={camera}
+                  viewport={viewportRef}
+                  onCycleZoom={cycleZoom}
+                  onReset={fit}
+                  onShowShortcuts={() => setShortcutsOpen(true)}
+                  onResetScene={laid.edited ? laid.reset : undefined}
+                  resetSceneLabel={
+                    detail.tiles.length === 0 ? "Back to the empty void" : "Reset scene"
+                  }
+                />
+              )}
+              {loop && (
+                <svg className="lasso" aria-hidden>
+                  <path data-testid="lasso-path" d={loopPath(loop)} />
+                </svg>
+              )}
+              <Dock
+                tool={tool}
+                onTool={setTool}
+                mapOpen={mapOpen}
+                onMap={() => setMapOpen((open) => !open)}
+                empty={empty}
+              />
+              {camera && !empty && (
+                <OffscreenMarkers
+                  clusters={clusters
+                    .map((cluster) => ({
+                      cluster,
+                      tiles: tiles.filter((t) => t.clusterId === cluster.id).length,
+                    }))
+                    .filter((c) => c.tiles > 0)
+                    .map((c) => ({ ...c, rect: clusterRect(c.cluster) }))}
+                  view={viewOf(camera, viewport)}
+                  viewport={viewport}
+                  onFly={flyToCluster}
+                />
+              )}
+              {mapOpen && !empty && camera && (
+                <Radar
+                  tiles={tiles}
+                  clusters={clusters}
+                  scene={scene}
+                  view={viewOf(camera, viewport)}
+                  markers={markers}
+                  onCentre={centreOn}
+                  onCluster={flyToCluster}
+                />
+              )}
+              {tiles.length === 0 && <FirstRun onPick={layStarter} />}
+              {notice && (
+                <div role="status" className="toast">
+                  <span className="mono-label">{notice.text}</span>
+                  {notice.undo && (
+                    <button type="button" className="readout-button mono-label" onClick={undo}>
+                      Undo <kbd className="kbd">⌘Z</kbd>
+                    </button>
+                  )}
+                </div>
+              )}
+              {extrusion?.phase === "choosing" && (
+                <ExtrudePicker
+                  at={extrusion.at}
+                  onPick={pickExtruded}
+                  onClose={() => setExtrusion(null)}
+                />
+              )}
+              {searchOpen && (
+                <Omnibar
+                  tiles={tiles}
+                  clusters={clusters}
+                  onChoose={chooseResult}
+                  onPreview={setPreviewId}
+                  onClose={() => onSearchOpenChange(false)}
+                />
+              )}
+              {menu && <RadialMenu at={menu} onPick={pick} onClose={() => setMenu(null)} />}
+              {laid.error && (
+                <div role="alert" className="toast">
+                  <span className="tag tag-signal">Needs you</span>
+                  <span className="body">Couldn't lay the tile. {laid.error}</span>
+                  <button
+                    type="button"
+                    className="readout-button mono-label"
+                    onClick={laid.dismissError}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
+              <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+            </AutostartContext>
+          </SelectedTileIdsContext>
         </LaidTileIdsContext>
       </CanvasTierContext>
     </ClusterGradeContext>
