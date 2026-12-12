@@ -336,7 +336,7 @@ export function Canvas({
 
   /** The body a press starts to drag: a cluster by its label, a floating tile by its header. */
   const grabbed = (target: Element): { members: Tile[]; name: string } | null => {
-    if (tier !== "Interactive" && !target.closest(".cluster-label")) return null;
+    // Moving is layout, not a tile control, so it works at all zoom tiers.
     const clusterId = target.closest<HTMLElement>("[data-cluster-id]")?.dataset.clusterId;
     if (clusterId && target.closest(".cluster-label")) {
       const cluster = clusters.find((c) => c.id === clusterId);
@@ -617,7 +617,7 @@ export function Canvas({
     }
     if (e.shiftKey && direction && from) {
       // ⇧ + arrow moves the tile's body one grid step: its cluster, or itself when floating.
-      if (tier === "Interactive" && !isPending(from)) {
+      if (!isPending(from)) {
         const resting = placed.find((t) => t.id === from.id) ?? from;
         const members = bodyOf(resting, placed);
         const name = clusters.find((c) => c.id === from.clusterId)?.name ?? from.title;
