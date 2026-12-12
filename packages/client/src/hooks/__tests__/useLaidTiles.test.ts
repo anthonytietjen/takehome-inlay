@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { testInlay } from "../../test/fixtures";
 import { server } from "../../test/server";
 import { API_BASE_URL, ApiError, buildUrl } from "../../utils/apiClient";
-import { refused, requestsFor, useLaidTiles, type Change } from "../useLaidTiles";
+import { NEW_CLUSTER_NAME, refused, requestsFor, useLaidTiles, type Change } from "../useLaidTiles";
 
 const [thought, image] = testInlay.tiles as [
   (typeof testInlay.tiles)[0],
@@ -175,5 +175,58 @@ describe("useLaidTiles", () => {
       expect(result.current.error).toBe("Couldn't send the reply. No thread with that id"),
     );
     expect(result.current.threads[0]?.messages).toHaveLength(thread.messages.length);
+  });
+
+  it("extruding from a floating tile makes a cluster of the two, one undo step", async () => {
+    server.use(
+      http.post(buildUrl(API_BASE_URL, "/api/inlays/:id/clusters"), async ({ request }) => {
+        const { name } = (await request.json()) as { name: string };
+        return HttpResponse.json({ id: "new-cluster-abc", name }, { status: 201 });
+      }),
+      http.post(buildUrl(API_BASE_URL, "/api/inlays/:id/tiles"), async ({ request }) => {
+        const body = (await request.json()) as { clusterId: string };
+        return HttpResponse.json(
+          { ...image, id: "new-image-abc", clusterId: body.clusterId },
+          { status: 201 },
+        );
+      }),
+    );
+    const { result } = renderHook(() => useLaidTiles("test"));
+    let tile: Awaited<ReturnType<typeof result.current.lay>> = null;
+    await act(async () => {
+      tile = await result.current.lay("image", { x: 0, y: 300 }, {}, "t-floating");
+    });
+    expect(tile).toMatchObject({ id: "new-image-abc", clusterId: "new-cluster-abc" });
+    expect(result.current.clusters).toEqual([{ id: "new-cluster-abc", name: NEW_CLUSTER_NAME }]);
+    expect(result.current.joined).toEqual({ "t-floating": "new-cluster-abc" });
+
+    act(() => {
+      result.current.undo();
+    });
+    expect(result.current.clusters).toEqual([]);
+    expect(result.current.joined).toEqual({});
+    act(() => {
+      result.current.redo();
+    });
+    expect(result.current.joined).toEqual({ "t-floating": "new-cluster-abc" });
+  });
+
+  it("rolls the new cluster back if the api refuses it", async () => {
+    server.use(
+      http.post(buildUrl(API_BASE_URL, "/api/inlays/:id/clusters"), () =>
+        HttpResponse.json(
+          { error: { code: "NOT_FOUND", message: "No tile with that id", requestId: "r" } },
+          { status: 404 },
+        ),
+      ),
+    );
+    const { result } = renderHook(() => useLaidTiles("test"));
+    await act(async () => {
+      await result.current.lay("image", { x: 0, y: 300 }, {}, "t-floating");
+    });
+    expect(result.current.clusters).toEqual([]);
+    expect(result.current.tiles).toEqual([]);
+    expect(result.current.joined).toEqual({});
+    expect(result.current.error).toBe("Couldn't lay the tile. No tile with that id");
   });
 });

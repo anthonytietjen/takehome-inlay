@@ -6,6 +6,7 @@ import {
   isClientCommentId,
   isClientLinkId,
   laidTileKind,
+  newCluster,
   type ErrorResponse,
 } from "@inlay/shared";
 import type { InlayRepository } from "../repos/inlayRepository";
@@ -13,6 +14,7 @@ import type { AppEnv } from "../types";
 import { toOpenApiPath } from "../utils/toOpenApiPath";
 
 const {
+  createCluster,
   moveTile,
   deleteTile,
   restoreTile,
@@ -47,6 +49,21 @@ const stamped = <T extends z.ZodType>(schema: T) => ({
 const noContent = { description: "Done, no content" };
 
 const routes = {
+  createCluster: createRoute({
+    method: "post",
+    path: toOpenApiPath(createCluster.path),
+    tags: ["Edits"],
+    summary: "Make a cluster",
+    description:
+      "Makes a named cluster around tiles, as extruding from a floating tile does: the two become a cluster (spec 04)." +
+      NOT_STORED,
+    request: { params: createCluster.params, body: json(createCluster.body) },
+    responses: {
+      201: stamped(createCluster.response),
+      400: error("Invalid id or body"),
+      404: error("No inlay, or no tile, with that id"),
+    },
+  }),
   moveTile: createRoute({
     method: "patch",
     path: toOpenApiPath(moveTile.path),
@@ -186,6 +203,16 @@ export function editRoutes(repo: InlayRepository) {
   const now = () => new Date().toISOString();
 
   return new OpenAPIHono<AppEnv>()
+    .openapi(routes.createCluster, async (c) => {
+      const { id } = c.req.valid("param");
+      const { name, tileIds } = c.req.valid("json");
+      if (!(await repo.getInlayDetail(id)))
+        return c.json(notFound("inlay", id, c.get("requestId")), 404);
+      for (const tileId of tileIds)
+        if (!(await tileKnown(tileId)))
+          return c.json(notFound("tile", tileId, c.get("requestId")), 404);
+      return c.json(newCluster(name), 201);
+    })
     .openapi(routes.moveTile, async (c) => {
       const { id } = c.req.valid("param");
       if (!(await tileKnown(id))) return c.json(notFound("tile", id, c.get("requestId")), 404);

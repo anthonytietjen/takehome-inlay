@@ -3,6 +3,7 @@ import {
   CommentSchema,
   endpoints,
   LinkSchema,
+  newCluster,
   newStarter,
   newTile,
   TileSchema,
@@ -28,6 +29,9 @@ import { z } from "zod";
 import { ApiError, call } from "../utils/apiClient";
 import { trackWrite } from "./useSync";
 
+/** What a cluster made by extruding from a floating tile is called. */
+export const NEW_CLUSTER_NAME = "Untitled cluster";
+
 /** Tiles and clusters waiting for the api to confirm them have an id that starts with this. */
 const PENDING = "pending-";
 
@@ -50,6 +54,8 @@ const StoredSchema = z.object({
   threads: z.array(CommentSchema).default([]),
   /** Ids of resolved threads. */
   resolved: z.array(z.string()).default([]),
+  /** Tiles that joined a cluster after they were laid (a floating tile extruded from), by id. */
+  joined: z.record(z.string(), z.string()).default({}),
 });
 type Edits = z.infer<typeof StoredSchema>;
 const NOTHING: Edits = {
@@ -61,6 +67,7 @@ const NOTHING: Edits = {
   moved: {},
   threads: [],
   resolved: [],
+  joined: {},
 };
 
 /** A tile's position, before or after a move. */
@@ -80,7 +87,13 @@ function load(inlayId: string): Edits {
 
 /** One layout change on the spatial undo stack (spec 12). */
 export type Change =
-  | { kind: "add"; clusters: Cluster[]; tiles: Tile[] }
+  | {
+      kind: "add";
+      clusters: Cluster[];
+      tiles: Tile[];
+      /** Tiles already on the canvas that join one of the new clusters, by id. */
+      joined?: Record<string, string>;
+    }
   | { kind: "remove"; tile: Tile; laid: boolean }
   | { kind: "link"; link: Link }
   | { kind: "unlink"; link: Link; seeded: boolean }
@@ -119,7 +132,13 @@ export type LaidTiles = {
    * api's tile when it answers, or removed again (with `error` set) if the api refuses.
    * Resolves to the confirmed tile, or null when it was rolled back.
    */
-  lay: (kind: TileKind, at: { x: number; y: number }, extra?: LayExtras) => Promise<Tile | null>;
+  lay: (
+    kind: TileKind,
+    at: { x: number; y: number },
+    extra?: LayExtras,
+    /** A floating tile extruded from: it and the new tile become a new cluster. */
+    joins?: string,
+  ) => Promise<Tile | null>;
   /** Lays a first-run preset's cluster the same way. Its first plate starts generating. */
   layStarter: (starter: Starter, at: { x: number; y: number }) => Promise<LaidStarter | null>;
   /** True once for a laid image tile that should start generating (then false). */
@@ -145,6 +164,8 @@ export type LaidTiles = {
   reply: (thread: Comment, author: string, text: string) => void;
   /** Resolves a thread, hiding it: one step on the undo stack. */
   resolve: (thread: Comment) => void;
+  /** Tiles that joined a new cluster after they were laid: their cluster, by tile id. */
+  joined: Readonly<Record<string, string>>;
   /** Where moved tiles sit now, by tile id. */
   moved: Readonly<Record<string, { x: number; y: number }>>;
   /** Moves tiles (a cluster or one tile, named for the notice) from one placement to another. */
@@ -271,6 +292,9 @@ export function useLaidTiles(inlayId: string): LaidTiles {
       moved: laid.moved,
       threads: laid.threads,
       resolved: laid.resolved,
+      joined: Object.fromEntries(
+        Object.entries(laid.joined).filter(([, clusterId]) => !clusterId.startsWith(PENDING)),
+      ),
     };
     if (
       confirmed.tiles.length === 0 &&
@@ -279,7 +303,8 @@ export function useLaidTiles(inlayId: string): LaidTiles {
       confirmed.unlinked.length === 0 &&
       Object.keys(confirmed.moved).length === 0 &&
       confirmed.threads.length === 0 &&
-      confirmed.resolved.length === 0
+      confirmed.resolved.length === 0 &&
+      Object.keys(confirmed.joined).length === 0
     )
       localStorage.removeItem(storageKey(inlayId));
     else localStorage.setItem(storageKey(inlayId), JSON.stringify(confirmed));
@@ -291,26 +316,33 @@ export function useLaidTiles(inlayId: string): LaidTiles {
       draft: LaidStarter,
       request: () => Promise<LaidStarter>,
       onConfirmed?: (confirmed: LaidStarter) => void,
+      /** Tiles on the canvas that join the draft's cluster. */
+      join: string[] = [],
     ) => {
       const pending = asPending(draft);
       const ids = new Set([...pending.clusters, ...pending.tiles].map((x) => x.id));
+      const joinTo = (clusterId: string | undefined) =>
+        clusterId ? Object.fromEntries(join.map((id) => [id, clusterId])) : {};
       const without = (all: Edits) => ({
         ...all,
         clusters: all.clusters.filter((c) => !ids.has(c.id)),
         tiles: all.tiles.filter((t) => !ids.has(t.id)),
+        joined: Object.fromEntries(Object.entries(all.joined).filter(([id]) => !join.includes(id))),
       });
       setError(null);
       setLaid((all) => ({
         ...all,
         clusters: [...all.clusters, ...pending.clusters],
         tiles: [...all.tiles, ...pending.tiles],
+        joined: { ...all.joined, ...joinTo(pending.clusters[0]?.id) },
       }));
       try {
         const confirmed = await trackWrite(request());
         onConfirmed?.(confirmed);
         // A new change clears what was undone (spec 12: the spatial stack).
+        const joined = joinTo(confirmed.clusters[0]?.id);
         history.current = {
-          undo: [...history.current.undo, { kind: "add", ...confirmed }],
+          undo: [...history.current.undo, { kind: "add", ...confirmed, joined }],
           redo: [],
         };
         setLaid((all) => {
@@ -319,6 +351,7 @@ export function useLaidTiles(inlayId: string): LaidTiles {
             ...rest,
             clusters: [...rest.clusters, ...confirmed.clusters],
             tiles: [...rest.tiles, ...confirmed.tiles],
+            joined: { ...rest.joined, ...joined },
           };
         });
         return confirmed;
@@ -334,12 +367,33 @@ export function useLaidTiles(inlayId: string): LaidTiles {
   );
 
   const lay = useCallback(
-    async (kind: TileKind, at: { x: number; y: number }, extra: LayExtras = {}) => {
+    async (kind: TileKind, at: { x: number; y: number }, extra: LayExtras = {}, joins?: string) => {
       const body = { kind, ...at, ...extra };
-      const confirmed = await commit({ clusters: [], tiles: [newTile(body)] }, async () => ({
-        clusters: [],
-        tiles: [await call(endpoints.layTile, { params: { id: inlayId }, body })],
-      }));
+      if (!joins) {
+        const confirmed = await commit({ clusters: [], tiles: [newTile(body)] }, async () => ({
+          clusters: [],
+          tiles: [await call(endpoints.layTile, { params: { id: inlayId }, body })],
+        }));
+        return confirmed?.tiles[0] ?? null;
+      }
+      // Extruded from a floating tile: the two become a cluster (spec 04).
+      const draft = newCluster(NEW_CLUSTER_NAME);
+      const confirmed = await commit(
+        { clusters: [draft], tiles: [newTile({ ...body, clusterId: draft.id })] },
+        async () => {
+          const cluster = await call(endpoints.createCluster, {
+            params: { id: inlayId },
+            body: { name: NEW_CLUSTER_NAME, tileIds: [joins] },
+          });
+          const tile = await call(endpoints.layTile, {
+            params: { id: inlayId },
+            body: { ...body, clusterId: cluster.id },
+          });
+          return { clusters: [cluster], tiles: [tile] };
+        },
+        undefined,
+        [joins],
+      );
       return confirmed?.tiles[0] ?? null;
     },
     [commit, inlayId],
@@ -367,17 +421,22 @@ export function useLaidTiles(inlayId: string): LaidTiles {
     switch (change.kind) {
       case "add": {
         const ids = new Set([...change.clusters, ...change.tiles].map((x) => x.id));
+        const joined = change.joined ?? {};
         setLaid((all) =>
           forwards
             ? {
                 ...all,
                 clusters: [...all.clusters, ...change.clusters],
                 tiles: [...all.tiles, ...change.tiles],
+                joined: { ...all.joined, ...joined },
               }
             : {
                 ...all,
                 clusters: all.clusters.filter((c) => !ids.has(c.id)),
                 tiles: all.tiles.filter((t) => !ids.has(t.id)),
+                joined: Object.fromEntries(
+                  Object.entries(all.joined).filter(([id]) => !(id in joined)),
+                ),
               },
         );
         return;
@@ -497,6 +556,7 @@ export function useLaidTiles(inlayId: string): LaidTiles {
     },
     resolve: (thread: Comment) => perform({ kind: "resolve", thread }),
     moved: laid.moved,
+    joined: laid.joined,
     move: (name: string, before: Placement[], after: Placement[]) =>
       perform({ kind: "move", name, before, after }),
     edited:
@@ -506,7 +566,8 @@ export function useLaidTiles(inlayId: string): LaidTiles {
       laid.tiles.length > 0 ||
       laid.removed.length > 0 ||
       laid.links.length > 0 ||
-      laid.unlinked.length > 0,
+      laid.unlinked.length > 0 ||
+      Object.keys(laid.joined).length > 0,
     remove: (tile: Tile) => {
       if (isPending(tile)) return;
       perform({ kind: "remove", tile, laid: laid.tiles.some((t) => t.id === tile.id) });
@@ -556,6 +617,7 @@ export function useLaidTiles(inlayId: string): LaidTiles {
         moved: {},
         threads: [],
         resolved: [],
+        joined: {},
       }));
     }, []),
   };
