@@ -3,6 +3,7 @@ import {
   HealthResponseSchema,
   InlayDetailSchema,
   LaidStarterSchema,
+  SearchResponseSchema,
   TileSchema,
 } from "@inlay/shared";
 import { describe, expect, it } from "vitest";
@@ -95,6 +96,34 @@ describe("GET /api/inlays/:id", () => {
     const empty = createApp({ inlayRepo: new InMemoryInlayRepository([]) });
     const res = await empty.request("/api/inlays/descent");
     expect(res.status).toBe(404);
+  });
+});
+
+describe("GET /api/inlays/:id/search", () => {
+  it("returns hits in the shared contract shape, title matches first", async () => {
+    const res = await app.request("/api/inlays/descent/search?q=shaft");
+    expect(res.status).toBe(200);
+    const body = SearchResponseSchema.parse(await res.json());
+    expect(body).toMatchObject({ query: "shaft", limit: 20, total: 2 });
+    expect(body.tiles.map((t) => t.onTitle)).toEqual([true, false]);
+    expect(body.clusters).toEqual([{ clusterId: "act-1", name: null }]);
+  });
+
+  it("caps the tiles at limit", async () => {
+    const body = SearchResponseSchema.parse(
+      await (await app.request("/api/inlays/descent/search?q=a&limit=2")).json(),
+    );
+    expect(body.tiles).toHaveLength(2);
+    expect(body.total).toBeGreaterThan(2);
+  });
+
+  it("returns 400 for a blank q or a bad limit, and 404 for an unknown inlay", async () => {
+    for (const query of ["q=%20", "q=a&limit=0", "q=a&limit=x"]) {
+      const res = await app.request(`/api/inlays/descent/search?${query}`);
+      expect(res.status, query).toBe(400);
+      expect(ErrorResponseSchema.parse(await res.json()).error.code).toBe("VALIDATION_ERROR");
+    }
+    expect((await app.request("/api/inlays/nope/search?q=a")).status).toBe(404);
   });
 });
 

@@ -158,6 +158,12 @@ export function Canvas({
       }),
     [detail.tiles, laid.moved, laid.removed, laid.tiles],
   );
+  /** What the api stores, so search asks it about these and searches the rest here. */
+  const storedTileIds = useMemo(() => new Set(detail.tiles.map((t) => t.id)), [detail.tiles]);
+  const storedClusterIds = useMemo(
+    () => new Set(detail.clusters.map((c) => c.id)),
+    [detail.clusters],
+  );
   /** The tiles as drawn: a dragged body follows the pointer. */
   const tiles = useMemo(
     () =>
@@ -1209,6 +1215,9 @@ export function Canvas({
               )}
               {searchOpen && (
                 <Omnibar
+                  inlayId={detail.inlay.id}
+                  storedTileIds={storedTileIds}
+                  storedClusterIds={storedClusterIds}
                   tiles={tiles}
                   clusters={clusters}
                   onChoose={chooseResult}

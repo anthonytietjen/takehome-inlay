@@ -1710,6 +1710,11 @@ a:focus-visible {
   padding: 8px 12px 12px;
 }
 
+.omnibar-error {
+  padding: 12px 20px 0;
+  color: var(--ink);
+}
+
 .omnibar-group {
   display: flex;
   flex-direction: column;

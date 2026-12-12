@@ -2,7 +2,25 @@ import { endpoints } from "@inlay/shared";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { server, healthUrl } from "../../test/server";
-import { ApiError, buildUrl, call, fillPath } from "../apiClient";
+import { ApiError, buildUrl, call, fillPath, queryString } from "../apiClient";
+
+describe("queryString", () => {
+  it("encodes params, or is empty for none", () => {
+    expect(queryString({ q: "dust & beam", limit: 20 })).toBe("?q=dust+%26+beam&limit=20");
+    expect(queryString({})).toBe("");
+    expect(queryString()).toBe("");
+  });
+});
+
+describe("call with a query", () => {
+  it("sends the query string and parses the response", async () => {
+    const body = await call(endpoints.searchInlay, {
+      params: { id: "test" },
+      query: { q: "wide", limit: 5 },
+    });
+    expect(body).toMatchObject({ query: "wide", limit: 5, total: 1 });
+  });
+});
 
 describe("buildUrl", () => {
   it("joins base and path", () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { testInlay } from "../../test/fixtures";
-import { findMatch, searchInlay } from "../search";
+import { searchInlay as searchOnApi } from "@inlay/shared";
+import { findMatch, searchResults as searchInlay } from "../search";
 
 describe("findMatch", () => {
   it("marks the first match, ignoring case", () => {
@@ -54,5 +55,49 @@ describe("searchInlay", () => {
     const { clusters: found } = searchInlay(tile.title, tiles, clusters);
     expect(found.map((c) => c.cluster.id)).toContain(tile.clusterId);
     expect(found[0]?.tileCount).toBe(tiles.filter((t) => t.clusterId === tile.clusterId).length);
+  });
+});
+
+describe("searchResults with the api's results", () => {
+  const { tiles, clusters } = testInlay;
+  const server = (q: string, list = tiles) => ({
+    response: searchOnApi({ q, limit: 20 }, list, clusters),
+    tileIds: new Set(tiles.map((t) => t.id)),
+    clusterIds: new Set(clusters.map((c) => c.id)),
+  });
+
+  it("matches a local search when nothing is laid", () => {
+    expect(searchInlay("wide", tiles, clusters, server("wide"))).toEqual(
+      searchInlay("wide", tiles, clusters),
+    );
+  });
+
+  it("uses where tiles are now, and leaves out deleted ones", () => {
+    const image = tiles.find((t) => t.id === "t-image")!;
+    const moved = { ...image, x: 999 };
+    const found = searchInlay("wide", [moved], clusters, server("wide")).tiles;
+    expect(found.map((r) => r.tile)).toEqual([moved]);
+    expect(searchInlay("wide", [], clusters, server("wide")).tiles).toEqual([]);
+  });
+
+  it("searches laid tiles and clusters here", () => {
+    const laidCluster = { id: "new-cluster-x", name: "Wide open" };
+    const laid = {
+      ...tiles[0]!,
+      id: "new-thought-x",
+      title: "Wide note",
+      clusterId: laidCluster.id,
+    };
+    const found = searchInlay("wide", [...tiles, laid], [...clusters, laidCluster], server("wide"));
+    expect(found.tiles.map((r) => r.tile.id).sort()).toEqual(["new-thought-x", "t-image"]);
+    expect(found.clusters.map((c) => [c.cluster.id, c.name?.match ?? null])).toEqual([
+      ["c-1", null],
+      ["new-cluster-x", "Wide"],
+    ]);
+  });
+
+  it("falls back to laid tiles only when the api failed", () => {
+    const failed = { ...server("wide"), response: null };
+    expect(searchInlay("wide", tiles, clusters, failed).tiles).toEqual([]);
   });
 });

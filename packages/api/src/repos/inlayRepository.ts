@@ -1,4 +1,10 @@
-import type { InlayDetail, Tile } from "@inlay/shared";
+import {
+  searchInlay,
+  type InlayDetail,
+  type SearchQuery,
+  type SearchResponse,
+  type Tile,
+} from "@inlay/shared";
 
 /**
  * Data access for inlays. Routes depend on this interface only, so the
@@ -7,6 +13,8 @@ import type { InlayDetail, Tile } from "@inlay/shared";
 export interface InlayRepository {
   getInlayDetail(id: string): Promise<InlayDetail | null>;
   getTile(id: string): Promise<Tile | null>;
+  /** Searches one inlay's tiles and clusters, or null when there's no such inlay. */
+  search(id: string, query: SearchQuery): Promise<SearchResponse | null>;
 }
 
 /** Keeps inlays in memory, seeded at startup. Data resets when the process restarts. */
@@ -21,6 +29,12 @@ export class InMemoryInlayRepository implements InlayRepository {
   async getInlayDetail(id: string): Promise<InlayDetail | null> {
     const detail = this.inlays.get(id);
     return detail ? structuredClone(detail) : null;
+  }
+
+  /** Runs the shared matcher over the stored inlay. A database would use full-text search here. */
+  async search(id: string, query: SearchQuery): Promise<SearchResponse | null> {
+    const detail = this.inlays.get(id);
+    return detail ? searchInlay(query, detail.tiles, detail.clusters) : null;
   }
 
   async getTile(id: string): Promise<Tile | null> {
