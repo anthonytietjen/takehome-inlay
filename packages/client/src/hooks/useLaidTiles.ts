@@ -6,6 +6,7 @@ import {
   TileSchema,
   type Cluster,
   type LaidStarter,
+  type LayTileRequest,
   type Starter,
   type Tile,
   type TileKind,
@@ -52,6 +53,9 @@ function asPending({ clusters, tiles }: LaidStarter): LaidStarter {
   };
 }
 
+/** What an extruded tile brings: its size, the cluster it joins and its title. */
+export type LayExtras = Pick<LayTileRequest, "w" | "h" | "clusterId" | "title">;
+
 export type LaidTiles = {
   clusters: Cluster[];
   tiles: Tile[];
@@ -62,7 +66,7 @@ export type LaidTiles = {
    * api's tile when it answers, or removed again (with `error` set) if the api refuses.
    * Resolves to the confirmed tile, or null when it was rolled back.
    */
-  lay: (kind: TileKind, at: { x: number; y: number }) => Promise<Tile | null>;
+  lay: (kind: TileKind, at: { x: number; y: number }, extra?: LayExtras) => Promise<Tile | null>;
   /** Lays a first-run preset's cluster the same way. Its first plate starts generating. */
   layStarter: (starter: Starter, at: { x: number; y: number }) => Promise<LaidStarter | null>;
   /** True once for a laid image tile that should start generating (then false). */
@@ -130,16 +134,12 @@ export function useLaidTiles(inlayId: string): LaidTiles {
   );
 
   const lay = useCallback(
-    async (kind: TileKind, at: { x: number; y: number }) => {
-      const confirmed = await commit(
-        { clusters: [], tiles: [newTile({ kind, ...at })] },
-        async () => ({
-          clusters: [],
-          tiles: [
-            await call(endpoints.layTile, { params: { id: inlayId }, body: { kind, ...at } }),
-          ],
-        }),
-      );
+    async (kind: TileKind, at: { x: number; y: number }, extra: LayExtras = {}) => {
+      const body = { kind, ...at, ...extra };
+      const confirmed = await commit({ clusters: [], tiles: [newTile(body)] }, async () => ({
+        clusters: [],
+        tiles: [await call(endpoints.layTile, { params: { id: inlayId }, body })],
+      }));
       return confirmed?.tiles[0] ?? null;
     },
     [commit, inlayId],

@@ -1,5 +1,6 @@
 import type { TileKind } from "@inlay/shared";
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { useMenuKeys } from "../hooks/useMenuKeys";
 
 /** The wheel's size and the petals' distance from its centre (spec 03 reference). */
 const WHEEL = 260;
@@ -82,38 +83,7 @@ export function RadialMenu({
   onPick: (kind: TileKind) => void;
   onClose: () => void;
 }) {
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    menuRef.current?.querySelector<HTMLElement>("[role=menuitem]:not(:disabled)")?.focus();
-    // Closing drops focus to the page: give it back to where it was.
-    return () => {
-      if (!document.activeElement || document.activeElement === document.body)
-        opener?.focus({ preventScroll: true });
-    };
-  }, []);
-
-  const onKeyDown = (e: KeyboardEvent) => {
-    const items = [
-      ...(menuRef.current?.querySelectorAll<HTMLElement>("[role=menuitem]:not(:disabled)") ?? []),
-    ];
-    const index = items.indexOf(document.activeElement as HTMLElement);
-    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-    if (step) {
-      items[(index + step + items.length) % items.length]?.focus();
-    } else if (e.key === "Home") {
-      items[0]?.focus();
-    } else if (e.key === "End") {
-      items.at(-1)?.focus();
-    } else if (e.key === "Escape" || e.key === "Tab") {
-      onClose();
-    } else {
-      return;
-    }
-    e.preventDefault();
-    e.stopPropagation();
-  };
+  const { ref: menuRef, onKeyDown } = useMenuKeys<HTMLDivElement>(onClose);
 
   const half = WHEEL / 2;
   const left = Math.min(Math.max(at.x, half + EDGE), window.innerWidth - half - EDGE);

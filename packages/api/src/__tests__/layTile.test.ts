@@ -71,3 +71,19 @@ describe("newStarter", () => {
     expect(mood?.kind === "mood" && mood.content.pins.length).toBe(4);
   });
 });
+
+describe("newTile with a size, cluster and title", () => {
+  it("uses them in place of the defaults", () => {
+    const tile = newTile({
+      kind: "image",
+      x: 100,
+      y: 100,
+      w: 168,
+      h: 196,
+      clusterId: "act-1",
+      title: "New image inlay",
+    });
+    expect(tile).toMatchObject({ w: 168, h: 196, clusterId: "act-1", title: "New image inlay" });
+    expect(tile.x + tile.w / 2).toBe(100);
+  });
+});
