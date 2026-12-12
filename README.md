@@ -286,6 +286,7 @@ To deploy, import the GitHub repo in Vercel and keep the default settings; `verc
  - **ESLint and Prettier** for linting and formatting. Alternatives include Biome.
  - **Vercel** for deployment (static client, api as Vercel Functions). Alternatives include Render and Fly.io.
  - **Edits go to the api as REST resources, and the browser keeps the result** (localStorage). `PATCH` and `DELETE /api/tiles/:id` move and delete tiles, `/api/inlays/:id/links` and `/api/links/:id` draw and cut filaments, and `/api/inlays/:id/comments` and `/api/comments/:id` start, reply to, resolve and take back threads. The api checks each edit with Zod and stamps it, but stores nothing: the mock has no database, and Vercel Functions don't share memory, so an edit stored on one instance could vanish on the next request. Like job ids, the ids the client makes (`new-<kind>-…`, `link-…`, `comment-…`) carry enough for any instance to check them. A refused edit (400 or 404) rolls back; offline, rate limited or a server error, it stays in the browser. Postgres (see Next Steps) would store them.
+ - **Comment pins stay where they're placed.** The design doesn't show moving a comment or tying it to a tile, so a pin can't be dragged and doesn't follow a tile that moves.
 
 ## Next Steps
  - **An outbox for offline edits:** edits made offline are kept in the browser but not sent later. Queue them and send them on reconnect, in order.
