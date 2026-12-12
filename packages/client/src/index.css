@@ -869,9 +869,14 @@ p {
   left: 0;
   transform-origin: 0 0;
   cursor: default;
+  /* A drag on the canvas pans, moves or does nothing: it never selects text. */
+  user-select: none;
 }
 
-.canvas .tile,
+.canvas :is(input, textarea, [contenteditable="true"]) {
+  user-select: text;
+}
+
 /* A cluster moves as one body, dragged by its label; a floating tile by its header. */
 .canvas .cluster-label,
 .canvas > .tile .tile-head {
