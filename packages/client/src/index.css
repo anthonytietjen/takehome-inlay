@@ -260,6 +260,19 @@ p {
   );
 }
 
+/* Spec 09: amber for offline, one of its three uses; saving breathes the ring */
+.capsule[data-state="offline"] {
+  color: var(--signal);
+}
+
+.capsule[data-state="offline"] .capsule-ring {
+  background: radial-gradient(circle, var(--signal) 0 50%, transparent 50%);
+}
+
+.capsule[data-state="saving"] .capsule-ring {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
 /* Canvas ground: dot grid on obsidian, with the design's soft light and vignette */
 .canvas-viewport {
   position: fixed;
@@ -979,7 +992,7 @@ p {
     right: 12px;
   }
 
-  .chrome-panel .capsule,
+  .chrome-panel .capsule[data-state="synced"],
   .chrome-panel .chrome-divider {
     display: none;
   }

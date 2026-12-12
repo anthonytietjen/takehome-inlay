@@ -2,6 +2,7 @@ import { endpoints, type GenerationJob } from "@inlay/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { call } from "../utils/apiClient";
+import { trackWrite } from "./useSync";
 
 /** How often a running job is polled. */
 export const POLL_MS = 500;
@@ -18,10 +19,12 @@ export function useGeneration(tileId: string) {
 
   const start = useMutation({
     mutationFn: (retryOf?: string) =>
-      call(endpoints.generateTile, {
-        params: { id: tileId },
-        body: retryOf ? { retryOf } : {},
-      }),
+      trackWrite(
+        call(endpoints.generateTile, {
+          params: { id: tileId },
+          body: retryOf ? { retryOf } : {},
+        }),
+      ),
     onSuccess: (job) => setJobId(job.id),
   });
 

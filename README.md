@@ -18,7 +18,7 @@ The design handoff describes a full product. I built the core loop first (the ca
 - **Canvas camera:** fit, pan, zoom and the three zoom tiers (Interactive, Read-only, Blueprint)
 - **Tiles:** image, thought, mood and deck. Moving a Deck's controls re-grades its cluster's images live
 - **Generation:** queued, refining with progress, done, or failed with Retry (simulated)
-- **States:** skeleton loading, a first-run empty inlay with three starter presets, not found and error dialogs
+- **States:** skeleton loading, a first-run empty inlay with three starter presets, not found and error dialogs, and the sync capsule (Synced to cloud, Saving edits…, or Offline · Saved in amber)
 - **Creating tiles:** the radial menu (right-click), and extruding from an edge bead by click or drag, with ratio snapping
 - **Arranging:** move clusters and floating tiles, link tiles with filaments, delete, and undo or redo (⌘Z, ⇧⌘Z)
 - **Getting around:** ⌘K search that flies the camera to a result (searched on the api with `?q=&limit=`, plus tiles laid in the browser), the Altitude minimap (M) and edge markers for clusters out of view
