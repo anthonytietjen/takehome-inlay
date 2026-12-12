@@ -20,6 +20,7 @@ The design handoff describes a full product. With a 1 to 3 hour budget, this fir
 - A live Deck tile: its dial, sliders and grade re-grade the cluster's images as you move them
 - Simulated image generation: queued, refining with progress, done, or failed with retry
 - Loading (skeleton board), first-run empty, not-found and error states, plus the sync and refining status in the chrome
+- Laying tiles from the radial menu: right-click bare canvas (⇧↵ from the keyboard, long-press on a phone) and pick Image, Thought, Mood or Deck. The tile lands where you clicked with a New pill, shows at once and rolls back with the error if the api refuses it. Laid tiles survive a reload; Reset scene clears them
 - Keyboard support: Tab through tiles in reading order, arrow keys between tiles or to pan, Enter and Esc in and out of a tile, and `?` for the shortcuts list
 - Responsive from phones to wide monitors, with reduced motion respected
 
@@ -31,7 +32,8 @@ The design handoff describes a full product. With a 1 to 3 hour budget, this fir
 
 **Out of scope for now**
 
-- Adding and moving tiles, starter presets and ⌘K search
+- Starter presets and ⌘K search
+- Moving tiles and dragging clusters
 - Drag-to-extrude with ratio snapping, and filaments (links between tiles)
 - Saving deck changes (they're live but local to the session)
 - Multiplayer, comments and permissions
@@ -254,7 +256,7 @@ For this first version, the counters are kept in memory, so on Vercel each funct
 Extras from the brief's "Standing Out" list (update as built):
 
 - **End-to-end type safety:** the client and api share Zod schemas and types from `shared`, checked at compile time and at runtime.
-- **Optimistic updates with rollback:** tile edits show immediately and roll back if the api call fails.
+- **Optimistic updates with rollback:** a laid tile shows immediately and rolls back, with the api's error, if the call fails.
 - **Keyboard-first navigation:** ⌘K opens search, Escape closes menus.
 
 ## Deployment
@@ -278,6 +280,7 @@ To deploy, import the GitHub repo in Vercel and keep the default settings; `verc
  - **npm workspaces** for the monorepo. Alternatives include pnpm and Yarn workspaces.
  - **ESLint and Prettier** for linting and formatting. Alternatives include Biome.
  - **Vercel** for deployment (static client, api as Vercel Functions). Alternatives include Render and Fly.io.
+ - **Laid tiles are kept in the browser** (localStorage), and the api only validates and stamps them. The mock api has no database, and Vercel Functions don't share memory, so a tile stored on one instance could vanish on the next request. Like job ids, a laid tile's id names its kind, so any instance can generate it. Postgres (see Next Steps) would replace this.
 
 ## Next Steps
  - **Postgres** in place of the in-memory store, behind the existing repository interface in `packages/api`. The data is relational (inlays → clusters → tiles), and JSONB columns can hold each tile kind's content.

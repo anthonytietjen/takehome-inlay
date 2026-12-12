@@ -1,4 +1,4 @@
-import type { InlayDetail, Tile } from "@inlay/shared";
+import type { InlayDetail, Tile, TileKind } from "@inlay/shared";
 import {
   useEffect,
   useMemo,
@@ -6,15 +6,19 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
 } from "react";
 import { CanvasTierContext } from "../hooks/useCanvasTier";
 import { useCamera } from "../hooks/useCamera";
+import { LaidTileIdsContext, type LaidTiles } from "../hooks/useLaidTiles";
 import { ClusterGradeContext, type ClusterGrades } from "../hooks/useClusterGrade";
 import type { DeckSettings } from "../utils/grade";
 import { tierOf } from "../utils/camera";
 import { boundsOf, relativeTo, type Rect } from "../utils/layout";
 import { ARROW_DIRECTIONS, nextInDirection } from "../utils/spatialNav";
 import { CameraReadout } from "./CameraReadout";
+import { RadialMenu } from "./RadialMenu";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { TileCard } from "./TileCard";
 
@@ -30,6 +34,14 @@ const position = ({ x, y, w, h }: Rect) => ({ left: x, top: y, width: w, height:
 /** What Enter can go into inside a tile. */
 const FOCUSABLE = "button:not(:disabled), input:not(:disabled), a[href]";
 
+/** Right-clicks and long-presses on these don't open the radial menu. */
+const NO_MENU = ".tile, .cluster-label, button, input, a";
+/** A touch held this long without moving opens the radial menu (phones have no right-click). */
+const LONG_PRESS_MS = 500;
+
+/** Where the radial menu opened: in the window, and the canvas point a tile will centre on. */
+type MenuAt = { x: number; y: number; canvas: { x: number; y: number }; viaKeyboard: boolean };
+
 /** Tiles top to bottom, then left to right, so Tab follows the way the board reads. */
 const readingOrder = (tiles: Tile[]) => [...tiles].sort((a, b) => a.y - b.y || a.x - b.x);
 
@@ -38,17 +50,81 @@ const readingOrder = (tiles: Tile[]) => [...tiles].sort((a, b) => a.y - b.y || a
  * ground, through a camera that fits the scene on load and then pans and zooms
  * (see useCamera). The readout below shows where you are.
  */
-export function Canvas({ detail }: { detail: InlayDetail }) {
+export function Canvas({ detail, laid }: { detail: InlayDetail; laid: LaidTiles }) {
+  const tiles = useMemo(() => [...detail.tiles, ...laid.tiles], [detail.tiles, laid.tiles]);
+  const laidIds = useMemo(() => new Set(laid.tiles.map((t) => t.id)), [laid.tiles]);
   const scene = useMemo(() => {
-    const bounds = boundsOf(detail.tiles, CLUSTER_PADDING);
+    const bounds = boundsOf(tiles, CLUSTER_PADDING);
     return { ...bounds, y: bounds.y - LABEL_OFFSET, h: bounds.h + LABEL_OFFSET };
-  }, [detail.tiles]);
-  const floating = detail.tiles.filter((t) => t.clusterId === null);
-  const grades = useDeckGrades(detail.tiles);
+  }, [tiles]);
+  const floating = tiles.filter((t) => t.clusterId === null);
+  const grades = useDeckGrades(tiles);
   const viewportRef = useRef<HTMLDivElement>(null);
   const { camera, fit, cycleZoom, handlers, handleKey } = useCamera(viewportRef, scene);
   const tier = camera ? tierOf(camera.zoom) : "Interactive";
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [menu, setMenu] = useState<MenuAt | null>(null);
+  const longPress = useRef<{ timer: number; x: number; y: number } | null>(null);
+
+  /** Opens the radial menu at a window point, laying on the canvas point under it. */
+  const openMenu = (x: number, y: number, viaKeyboard: boolean) => {
+    const box = viewportRef.current?.getBoundingClientRect();
+    if (!camera || !box) return;
+    const canvas = {
+      x: Math.round((x - box.left - camera.tx) / camera.zoom),
+      y: Math.round((y - box.top - camera.ty) / camera.zoom),
+    };
+    setMenu({ x, y, canvas, viaKeyboard });
+  };
+
+  const pick = async (kind: TileKind) => {
+    if (!menu) return;
+    setMenu(null);
+    const tile = await laid.lay(kind, menu.canvas);
+    // From the keyboard, carry on from the new tile.
+    if (tile && menu.viaKeyboard) requestAnimationFrame(() => focusTile(tile.id));
+  };
+
+  const onContextMenu = (e: MouseEvent<HTMLElement>) => {
+    if ((e.target as Element).closest(NO_MENU)) return;
+    e.preventDefault();
+    openMenu(e.clientX, e.clientY, false);
+  };
+
+  const cancelLongPress = () => {
+    if (longPress.current) window.clearTimeout(longPress.current.timer);
+    longPress.current = null;
+  };
+  const pointerHandlers = {
+    ...handlers,
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      handlers.onPointerDown(e);
+      cancelLongPress();
+      if (e.pointerType !== "touch" || (e.target as Element).closest(NO_MENU)) return;
+      const { clientX: x, clientY: y } = e;
+      longPress.current = {
+        x,
+        y,
+        timer: window.setTimeout(() => {
+          longPress.current = null;
+          openMenu(x, y, false);
+        }, LONG_PRESS_MS),
+      };
+    },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => {
+      handlers.onPointerMove(e);
+      const p = longPress.current;
+      if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) cancelLongPress();
+    },
+    onPointerUp: (e: PointerEvent<HTMLElement>) => {
+      handlers.onPointerUp(e);
+      cancelLongPress();
+    },
+    onPointerCancel: (e: PointerEvent<HTMLElement>) => {
+      handlers.onPointerCancel(e);
+      cancelLongPress();
+    },
+  };
 
   // Keys that work wherever focus is: ? for the shortcuts, and canvas keys
   // when nothing has focus yet (so arrows pan right after the page loads).
@@ -77,7 +153,13 @@ export function Canvas({ detail }: { detail: InlayDetail }) {
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     const target = e.target as HTMLElement;
     if (target === e.currentTarget) {
-      if (handleKey(e)) e.preventDefault();
+      if (e.key === "Enter" && e.shiftKey) {
+        const box = e.currentTarget.getBoundingClientRect();
+        openMenu(box.left + box.width / 2, box.top + box.height / 2, true);
+        e.preventDefault();
+      } else if (handleKey(e)) {
+        e.preventDefault();
+      }
       return;
     }
     const tileEl = target.closest<HTMLElement>("[data-tile-id]");
@@ -90,9 +172,9 @@ export function Canvas({ detail }: { detail: InlayDetail }) {
       return;
     }
     const direction = ARROW_DIRECTIONS[e.key];
-    const from = detail.tiles.find((t) => t.id === tileEl.dataset.tileId);
+    const from = tiles.find((t) => t.id === tileEl.dataset.tileId);
     if (direction && from) {
-      const next = nextInDirection(detail.tiles, from, direction);
+      const next = nextInDirection(tiles, from, direction);
       if (next) focusTile(next.id);
     } else if (e.key === "Enter") {
       const first = [...tileEl.querySelectorAll<HTMLElement>(FOCUSABLE)].find(
@@ -110,79 +192,97 @@ export function Canvas({ detail }: { detail: InlayDetail }) {
   return (
     <ClusterGradeContext value={grades}>
       <CanvasTierContext value={tier}>
-        <div
-          ref={viewportRef}
-          className="canvas-viewport"
-          data-testid="canvas-ground"
-          data-tier={tier}
-          role="region"
-          aria-label="Canvas. Drag or use the arrow keys to pan, plus and minus to zoom."
-          tabIndex={0}
-          onKeyDown={onKeyDown}
-          style={
-            camera
-              ? {
-                  backgroundPosition: `${camera.tx}px ${camera.ty}px`,
-                  backgroundSize: `${GRID * camera.zoom}px ${GRID * camera.zoom}px`,
-                }
-              : undefined
-          }
-          {...handlers}
-        >
+        <LaidTileIdsContext value={laidIds}>
           <div
-            className="canvas"
+            ref={viewportRef}
+            className="canvas-viewport"
+            data-testid="canvas-ground"
+            data-tier={tier}
+            role="region"
+            aria-label="Canvas. Drag or use the arrow keys to pan, plus and minus to zoom."
+            tabIndex={0}
+            onKeyDown={onKeyDown}
             style={
               camera
-                ? ({
-                    transform: `translate(${camera.tx}px, ${camera.ty}px) scale(${camera.zoom})`,
-                    "--zoom": camera.zoom,
-                  } as CSSProperties)
-                : { visibility: "hidden" }
+                ? {
+                    backgroundPosition: `${camera.tx}px ${camera.ty}px`,
+                    backgroundSize: `${GRID * camera.zoom}px ${GRID * camera.zoom}px`,
+                  }
+                : undefined
             }
+            onContextMenu={onContextMenu}
+            {...pointerHandlers}
           >
-            {detail.clusters.map((cluster) => {
-              const tiles = readingOrder(detail.tiles.filter((t) => t.clusterId === cluster.id));
-              if (tiles.length === 0) return null;
-              const bed = boundsOf(tiles, CLUSTER_PADDING);
-              return (
-                <div key={cluster.id}>
-                  <div
-                    className="cluster-label"
-                    data-testid="cluster-label"
-                    style={{ left: bed.x, top: bed.y - LABEL_OFFSET }}
-                  >
-                    <Grip />
-                    <span className="cluster-name">{cluster.name}</span>
-                    <span className="tag tag-ink">{tiles.length} tiles</span>
+            <div
+              className="canvas"
+              style={
+                camera
+                  ? ({
+                      transform: `translate(${camera.tx}px, ${camera.ty}px) scale(${camera.zoom})`,
+                      "--zoom": camera.zoom,
+                    } as CSSProperties)
+                  : { visibility: "hidden" }
+              }
+            >
+              {detail.clusters.map((cluster) => {
+                const members = readingOrder(tiles.filter((t) => t.clusterId === cluster.id));
+                if (members.length === 0) return null;
+                const bed = boundsOf(members, CLUSTER_PADDING);
+                return (
+                  <div key={cluster.id}>
+                    <div
+                      className="cluster-label"
+                      data-testid="cluster-label"
+                      style={{ left: bed.x, top: bed.y - LABEL_OFFSET }}
+                    >
+                      <Grip />
+                      <span className="cluster-name">{cluster.name}</span>
+                      <span className="tag tag-ink">{members.length} tiles</span>
+                    </div>
+                    <section
+                      role="group"
+                      aria-label={cluster.name}
+                      className="cluster"
+                      style={position(bed)}
+                    >
+                      {members.map((tile) => (
+                        <PlacedTile key={tile.id} tile={tile} origin={bed} />
+                      ))}
+                    </section>
                   </div>
-                  <section
-                    role="group"
-                    aria-label={cluster.name}
-                    className="cluster"
-                    style={position(bed)}
-                  >
-                    {tiles.map((tile) => (
-                      <PlacedTile key={tile.id} tile={tile} origin={bed} />
-                    ))}
-                  </section>
-                </div>
-              );
-            })}
-            {floating.map((tile) => (
-              <PlacedTile key={tile.id} tile={tile} origin={{ x: 0, y: 0, w: 0, h: 0 }} />
-            ))}
+                );
+              })}
+              {readingOrder(floating).map((tile) => (
+                <PlacedTile key={tile.id} tile={tile} origin={{ x: 0, y: 0, w: 0, h: 0 }} />
+              ))}
+            </div>
           </div>
-        </div>
-        {camera && (
-          <CameraReadout
-            camera={camera}
-            viewport={viewportRef}
-            onCycleZoom={cycleZoom}
-            onReset={fit}
-            onShowShortcuts={() => setShortcutsOpen(true)}
-          />
-        )}
-        <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+          {camera && (
+            <CameraReadout
+              camera={camera}
+              viewport={viewportRef}
+              onCycleZoom={cycleZoom}
+              onReset={fit}
+              onShowShortcuts={() => setShortcutsOpen(true)}
+              onResetScene={laid.tiles.length > 0 ? laid.reset : undefined}
+            />
+          )}
+          {menu && <RadialMenu at={menu} onPick={pick} onClose={() => setMenu(null)} />}
+          {laid.error && (
+            <div role="alert" className="toast">
+              <span className="tag tag-signal">Needs you</span>
+              <span className="body">Couldn't lay the tile. {laid.error}</span>
+              <button
+                type="button"
+                className="readout-button mono-label"
+                onClick={laid.dismissError}
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+          <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+        </LaidTileIdsContext>
       </CanvasTierContext>
     </ClusterGradeContext>
   );

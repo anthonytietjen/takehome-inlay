@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { GenerateRequestSchema, GenerationJobSchema, IdSchema, InlayDetailSchema } from "./domain";
+import {
+  GenerateRequestSchema,
+  GenerationJobSchema,
+  IdSchema,
+  InlayDetailSchema,
+  LayTileRequestSchema,
+  TileSchema,
+} from "./domain";
 import { HealthResponseSchema } from "./schemas";
 
 export type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE";
@@ -30,6 +37,13 @@ export const endpoints = {
     path: "/api/inlays/:id",
     params: z.object({ id: IdSchema }),
     response: InlayDetailSchema,
+  },
+  layTile: {
+    method: "POST",
+    path: "/api/inlays/:id/tiles",
+    params: z.object({ id: IdSchema }),
+    body: LayTileRequestSchema,
+    response: TileSchema,
   },
   generateTile: {
     method: "POST",

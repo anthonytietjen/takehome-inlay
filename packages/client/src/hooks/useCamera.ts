@@ -42,10 +42,17 @@ export function useCamera(viewportRef: RefObject<HTMLElement | null>, scene: Rec
     return { width: el?.clientWidth ?? 0, height: el?.clientHeight ?? 0 };
   }, [viewportRef]);
 
+  // The latest scene, for Reset view. Laying a tile changes the scene, but the camera
+  // holds still: it only fits on load, on resize (until the user moves) and on request.
+  const sceneRef = useRef(scene);
+  useEffect(() => {
+    sceneRef.current = scene;
+  }, [scene]);
+
   const fit = useCallback(() => {
     moved.current = false;
-    setCamera(fitCamera(scene, viewportSize(), FIT_INSETS));
-  }, [scene, viewportSize]);
+    setCamera(fitCamera(sceneRef.current, viewportSize(), FIT_INSETS));
+  }, [viewportSize]);
 
   const move = useCallback((update: (c: Camera) => Camera) => {
     moved.current = true;
@@ -68,7 +75,6 @@ export function useCamera(viewportRef: RefObject<HTMLElement | null>, scene: Rec
   // Fit before the first paint (it needs the viewport's measured size), and again
   // on resize until the user moves the camera.
   useLayoutEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- measuring the DOM, then placing the camera, is what a layout effect is for
     fit();
     const el = viewportRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;

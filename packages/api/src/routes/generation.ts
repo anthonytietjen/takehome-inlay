@@ -3,6 +3,7 @@ import {
   endpoints,
   ErrorResponseSchema,
   type ErrorResponse,
+  laidTileKind,
   type GenerationJob,
 } from "@inlay/shared";
 import type { Context } from "hono";
@@ -94,14 +95,15 @@ export function generationRoutes(
       // The body is optional, so read it leniently; retryOf is checked below.
       const body = (await c.req.json().catch(() => ({}))) as { retryOf?: unknown };
 
-      const tile = await repo.getTile(id);
-      if (!tile) return c.json(errorBody(c, "NOT_FOUND", `No tile with id "${id}"`), 404);
-      if (tile.kind !== "image") {
+      // Laid tiles aren't stored; their id names their kind.
+      const kind = (await repo.getTile(id))?.kind ?? laidTileKind(id);
+      if (!kind) return c.json(errorBody(c, "NOT_FOUND", `No tile with id "${id}"`), 404);
+      if (kind !== "image") {
         return c.json(
           errorBody(
             c,
             "NOT_AN_IMAGE_TILE",
-            `Only image tiles can be generated ("${id}" is a ${tile.kind} tile)`,
+            `Only image tiles can be generated ("${id}" is a ${kind} tile)`,
           ),
           400,
         );

@@ -2,10 +2,11 @@ import type { Tile } from "@inlay/shared";
 import type { CSSProperties } from "react";
 import { useControlsFrozen } from "../hooks/useCanvasTier";
 import { useClusterGrade } from "../hooks/useClusterGrade";
+import { isPending } from "../hooks/useLaidTiles";
 import { useGeneration } from "../hooks/useGeneration";
 import { gradeFilter, gradeOverlays } from "../utils/grade";
 import { STATUS_LABELS } from "../utils/tileLabels";
-import { TileStatus } from "./TileStatus";
+import { NewPill, TileStatus } from "./TileStatus";
 
 type ImageTileData = Extract<Tile, { kind: "image" }>;
 
@@ -41,7 +42,8 @@ export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSPro
   ].filter(Boolean);
   const overlays = grade && gradeOverlays(grade);
 
-  const action = !running && !failure && (
+  // A tile still waiting for the api to confirm it can't be generated yet.
+  const action = !running && !failure && !isPending(tile) && (
     <button type="button" className="chip-button" onClick={generate}>
       {imageUrl ? "Vary" : "Make it"}
     </button>
@@ -68,6 +70,7 @@ export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSPro
     >
       <header className="tile-head">
         <h3 className="tile-title">{tile.title}</h3>
+        <NewPill tileId={tile.id} />
         {failure ? (
           <TileStatus label="Needs you" tone="signal" />
         ) : refining !== null ? (
@@ -83,7 +86,7 @@ export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSPro
         {imageUrl && (
           <img
             src={imageUrl}
-            alt={prompt}
+            alt={prompt || tile.title}
             data-testid="plate-image"
             style={filters.length ? { filter: filters.join(" ") } : undefined}
           />
