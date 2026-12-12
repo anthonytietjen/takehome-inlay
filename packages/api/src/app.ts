@@ -14,6 +14,7 @@ import { logger } from "./logger";
 import { mockLatency } from "./middleware/mockLatency";
 import { rateLimit } from "./middleware/rateLimit";
 import { InMemoryInlayRepository, type InlayRepository } from "./repos/inlayRepository";
+import { editRoutes } from "./routes/edits";
 import { generationRoutes, type GenerationOptions } from "./routes/generation";
 import { healthRoutes } from "./routes/health";
 import { inlayRoutes } from "./routes/inlays";
@@ -33,7 +34,13 @@ export type AppDependencies = {
 };
 
 /** Routes that serve mock data, so they get the simulated delay. Health and docs stay fast. */
-const DATA_ROUTES = ["/api/inlays/*", "/api/tiles/*", "/api/jobs/*"];
+const DATA_ROUTES = [
+  "/api/inlays/*",
+  "/api/tiles/*",
+  "/api/jobs/*",
+  "/api/links/*",
+  "/api/comments/*",
+];
 
 /**
  * Builds the Hono app without starting a server, so the same app runs under
@@ -89,6 +96,7 @@ export function createApp({
 
   app.route("/", healthRoutes);
   app.route("/", inlayRoutes(inlayRepo));
+  app.route("/", editRoutes(inlayRepo));
   app.route(
     "/",
     generationRoutes(inlayRepo, {

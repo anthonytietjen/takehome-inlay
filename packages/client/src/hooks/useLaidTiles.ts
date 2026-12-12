@@ -25,7 +25,7 @@ import {
   useState,
 } from "react";
 import { z } from "zod";
-import { call } from "../utils/apiClient";
+import { ApiError, call } from "../utils/apiClient";
 import { trackWrite } from "./useSync";
 
 /** Tiles and clusters waiting for the api to confirm them have an id that starts with this. */
@@ -163,11 +163,97 @@ export type LaidTiles = {
   reset: () => void;
 };
 
+/** What a change is called in a "Couldn't save …" message. */
+const CHANGE_NAMES: Record<Change["kind"], string> = {
+  add: "the change",
+  remove: "the delete",
+  link: "the filament",
+  unlink: "the filament",
+  move: "the move",
+  comment: "the comment",
+  resolve: "the comment",
+  batch: "the change",
+};
+
+/**
+ * The api requests that save a change, done (forwards) or undone. Undo sends the
+ * opposite request: an undone delete restores the tile, an undone link cuts it.
+ * Tiles still waiting for the api to confirm them are left out.
+ */
+export function requestsFor(
+  inlayId: string,
+  change: Change,
+  forwards: boolean,
+): (() => Promise<unknown>)[] {
+  const params = (id: string) => ({ params: { id } });
+  const drawLink = (link: Link) => () =>
+    call(endpoints.addLink, { ...params(inlayId), body: link });
+  const cutLink = (link: Link) => () => call(endpoints.deleteLink, params(link.id));
+  switch (change.kind) {
+    case "add":
+      return [...change.tiles]
+        .filter((t) => !isPending(t))
+        .map(
+          (t) => () => call(forwards ? endpoints.restoreTile : endpoints.deleteTile, params(t.id)),
+        );
+    case "remove":
+      return [
+        () => call(forwards ? endpoints.deleteTile : endpoints.restoreTile, params(change.tile.id)),
+      ];
+    case "link":
+      return [forwards ? drawLink(change.link) : cutLink(change.link)];
+    case "unlink":
+      return [forwards ? cutLink(change.link) : drawLink(change.link)];
+    case "move":
+      return (forwards ? change.after : change.before)
+        .filter((p) => !isPending(p))
+        .map(
+          ({ id, x, y }) =>
+            () =>
+              call(endpoints.moveTile, { ...params(id), body: { x, y } }),
+        );
+    case "comment":
+      return [
+        forwards
+          ? () => call(endpoints.addComment, { ...params(inlayId), body: change.thread })
+          : () => call(endpoints.deleteComment, params(change.thread.id)),
+      ];
+    case "resolve":
+      return [
+        () =>
+          call(endpoints.updateComment, {
+            ...params(change.thread.id),
+            body: { resolved: forwards },
+          }),
+      ];
+    case "batch":
+      return change.changes.flatMap((step) => requestsFor(inlayId, step, forwards));
+  }
+}
+
+/**
+ * True when the api turned the edit down (a 4xx such as 400 or 404), so it should be
+ * rolled back. Offline, rate limited or a server error: the edit stays in the browser.
+ */
+export const refused = (e: unknown) =>
+  e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429;
+
+/** Sends requests together; resolves to the first refusal, or null. */
+async function send(requests: (() => Promise<unknown>)[]): Promise<ApiError | null> {
+  if (requests.length === 0 || !navigator.onLine) return null;
+  const results = await trackWrite(Promise.allSettled(requests.map((request) => request())));
+  for (const result of results)
+    if (result.status === "rejected" && refused(result.reason)) return result.reason as ApiError;
+  return null;
+}
+
 /**
  * The user's layout edits to an inlay: tiles and clusters they laid, and seeded tiles
  * they deleted, with a spatial undo stack (spec 12). The mock api has no database, so
- * edits are kept in the browser (localStorage) and survive a reload; the api validates
- * and stamps each laid tile. The undo stack lasts the session.
+ * edits are kept in the browser (localStorage) and survive a reload. The api checks and
+ * stamps each edit (laid tiles, moves, deletes, filaments and comments): an edit shows at
+ * once, and one the api refuses is rolled back with the reason. The undo stack lasts the
+ * session.
  */
 export function useLaidTiles(inlayId: string): LaidTiles {
   const [laid, setLaid] = useState<Edits>(() => load(inlayId));
@@ -238,7 +324,9 @@ export function useLaidTiles(inlayId: string): LaidTiles {
         return confirmed;
       } catch (e) {
         setLaid(without);
-        setError(e instanceof Error ? e.message : "Something went wrong");
+        setError(
+          `Couldn't lay the tile. ${e instanceof Error ? e.message : "Something went wrong"}`,
+        );
         return null;
       }
     },
@@ -346,10 +434,26 @@ export function useLaidTiles(inlayId: string): LaidTiles {
     }
   };
 
+  /**
+   * Saves a change (or its undo) to the api. If the api refuses it, the change is
+   * rolled back here, taken off the undo stacks, and the reason shown.
+   */
+  const sync = (change: Change, forwards: boolean) => {
+    void send(requestsFor(inlayId, change, forwards)).then((refusal) => {
+      if (!refusal) return;
+      apply(change, !forwards);
+      const keep = (list: Change[]) => list.filter((c) => c !== change);
+      history.current = { undo: keep(history.current.undo), redo: keep(history.current.redo) };
+      const what = CHANGE_NAMES[change.kind];
+      setError(`Couldn't ${forwards ? "save" : "undo"} ${what}. ${refusal.message}`);
+    });
+  };
+
   /** Records a change as the newest on the stack, clearing what was undone, and applies it. */
   const perform = (change: Change) => {
     history.current = { undo: [...history.current.undo, change], redo: [] };
     apply(change, true);
+    sync(change, true);
   };
 
   const removed = useMemo(() => new Set(laid.removed), [laid.removed]);
@@ -373,10 +477,22 @@ export function useLaidTiles(inlayId: string): LaidTiles {
         text,
         at: now.toISOString(),
       };
-      setLaid((all) => {
-        const current = all.threads.find((t) => t.id === thread.id) ?? thread;
-        const next = { ...current, messages: [...current.messages, message] };
-        return { ...all, threads: [...all.threads.filter((t) => t.id !== thread.id), next] };
+      const withMessage = (keep: boolean) =>
+        setLaid((all) => {
+          const current = all.threads.find((t) => t.id === thread.id) ?? thread;
+          const messages = keep
+            ? [...current.messages, message]
+            : current.messages.filter((m) => m.id !== message.id);
+          const next = { ...current, messages };
+          return { ...all, threads: [...all.threads.filter((t) => t.id !== thread.id), next] };
+        });
+      withMessage(true);
+      void send([
+        () => call(endpoints.addMessage, { params: { id: thread.id }, body: message }),
+      ]).then((refusal) => {
+        if (!refusal) return;
+        withMessage(false);
+        setError(`Couldn't send the reply. ${refusal.message}`);
       });
     },
     resolve: (thread: Comment) => perform({ kind: "resolve", thread }),
@@ -413,6 +529,7 @@ export function useLaidTiles(inlayId: string): LaidTiles {
       if (!change) return null;
       history.current.redo.push(change);
       apply(change, false);
+      sync(change, false);
       return change;
     },
     redo: () => {
@@ -420,6 +537,7 @@ export function useLaidTiles(inlayId: string): LaidTiles {
       if (!change) return null;
       history.current.undo.push(change);
       apply(change, true);
+      sync(change, true);
       return change;
     },
     error,

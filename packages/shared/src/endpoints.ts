@@ -1,5 +1,7 @@
 import { z } from "zod";
 import {
+  CommentMessageSchema,
+  CommentSchema,
   GenerateRequestSchema,
   GenerationJobSchema,
   IdSchema,
@@ -7,10 +9,21 @@ import {
   LaidStarterSchema,
   LayStarterRequestSchema,
   LayTileRequestSchema,
+  LinkSchema,
   TileSchema,
 } from "./domain";
 import { HealthResponseSchema } from "./schemas";
 import { SearchQuerySchema, SearchResponseSchema } from "./search";
+import {
+  CommentRequestSchema,
+  CommentStateSchema,
+  LinkRequestSchema,
+  MessageRequestSchema,
+  MoveTileRequestSchema,
+  NoContentSchema,
+  TilePlacementSchema,
+  UpdateCommentRequestSchema,
+} from "./edits";
 
 export type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE";
 
@@ -76,5 +89,64 @@ export const endpoints = {
     path: "/api/jobs/:id",
     params: z.object({ id: IdSchema }),
     response: GenerationJobSchema,
+  },
+  moveTile: {
+    method: "PATCH",
+    path: "/api/tiles/:id",
+    params: z.object({ id: IdSchema }),
+    body: MoveTileRequestSchema,
+    response: TilePlacementSchema,
+  },
+  deleteTile: {
+    method: "DELETE",
+    path: "/api/tiles/:id",
+    params: z.object({ id: IdSchema }),
+    response: NoContentSchema,
+  },
+  restoreTile: {
+    method: "POST",
+    path: "/api/tiles/:id/restore",
+    params: z.object({ id: IdSchema }),
+    response: NoContentSchema,
+  },
+  addLink: {
+    method: "POST",
+    path: "/api/inlays/:id/links",
+    params: z.object({ id: IdSchema }),
+    body: LinkRequestSchema,
+    response: LinkSchema,
+  },
+  deleteLink: {
+    method: "DELETE",
+    path: "/api/links/:id",
+    params: z.object({ id: IdSchema }),
+    response: NoContentSchema,
+  },
+  addComment: {
+    method: "POST",
+    path: "/api/inlays/:id/comments",
+    params: z.object({ id: IdSchema }),
+    body: CommentRequestSchema,
+    response: CommentSchema,
+  },
+  updateComment: {
+    method: "PATCH",
+    path: "/api/comments/:id",
+    params: z.object({ id: IdSchema }),
+    body: UpdateCommentRequestSchema,
+    response: CommentStateSchema,
+  },
+  deleteComment: {
+    method: "DELETE",
+    path: "/api/comments/:id",
+    params: z.object({ id: IdSchema }),
+    response: NoContentSchema,
+  },
+  addMessage: {
+    method: "POST",
+    path: "/api/comments/:id/messages",
+    params: z.object({ id: IdSchema }),
+    body: MessageRequestSchema,
+    response: CommentMessageSchema,
   },
 } as const satisfies Record<string, Endpoint>;
