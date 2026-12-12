@@ -33,7 +33,7 @@ test.describe("laying a tile from the radial menu", () => {
       "Comment",
       "Frame",
     ]);
-    await expect(menu(page).getByRole("menuitem", { name: "Comment" })).toBeDisabled();
+    await expect(menu(page).getByRole("menuitem", { name: "Comment" })).toBeEnabled();
     await expect(menu(page).getByRole("menuitem", { name: "Frame" })).toBeDisabled();
     await expect(menu(page).getByRole("menuitem", { name: "Image tile" })).toBeFocused();
   });

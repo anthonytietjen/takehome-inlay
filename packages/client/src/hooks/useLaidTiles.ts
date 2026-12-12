@@ -1,11 +1,13 @@
 import {
   ClusterSchema,
+  CommentSchema,
   endpoints,
   LinkSchema,
   newStarter,
   newTile,
   TileSchema,
   type Cluster,
+  type Comment,
   type LaidStarter,
   type Link,
   type LayTileRequest,
@@ -43,6 +45,10 @@ const StoredSchema = z.object({
   unlinked: z.array(z.string()).default([]),
   /** Where moved tiles now sit, by tile id. */
   moved: z.record(z.string(), z.object({ x: z.number(), y: z.number() })).default({}),
+  /** Comment threads started here, and seeded ones with replies, by id. */
+  threads: z.array(CommentSchema).default([]),
+  /** Ids of resolved threads. */
+  resolved: z.array(z.string()).default([]),
 });
 type Edits = z.infer<typeof StoredSchema>;
 const NOTHING: Edits = {
@@ -52,6 +58,8 @@ const NOTHING: Edits = {
   links: [],
   unlinked: [],
   moved: {},
+  threads: [],
+  resolved: [],
 };
 
 /** A tile's position, before or after a move. */
@@ -75,7 +83,9 @@ export type Change =
   | { kind: "remove"; tile: Tile; laid: boolean }
   | { kind: "link"; link: Link }
   | { kind: "unlink"; link: Link; seeded: boolean }
-  | { kind: "move"; name: string; before: Placement[]; after: Placement[] };
+  | { kind: "move"; name: string; before: Placement[]; after: Placement[] }
+  | { kind: "comment"; thread: Comment }
+  | { kind: "resolve"; thread: Comment };
 
 /** Marks a draft's ids as pending, cluster links included. */
 function asPending({ clusters, tiles }: LaidStarter): LaidStarter {
@@ -122,6 +132,16 @@ export type LaidTiles = {
   link: (from: string, to: string) => Link;
   /** Cuts a filament, drawn or seeded. */
   unlink: (link: Link) => void;
+  /** Comment threads started here, and seeded ones with replies (these replace the seeded copy). */
+  threads: Comment[];
+  /** Ids of resolved threads, which the canvas leaves out. */
+  resolved: ReadonlySet<string>;
+  /** Starts a thread: one step on the undo stack. */
+  comment: (thread: Comment) => void;
+  /** Adds a message to a thread (not an undo step: it's a tile's local edit, spec 12). */
+  reply: (thread: Comment, author: string, text: string) => void;
+  /** Resolves a thread, hiding it: one step on the undo stack. */
+  resolve: (thread: Comment) => void;
   /** Where moved tiles sit now, by tile id. */
   moved: Readonly<Record<string, { x: number; y: number }>>;
   /** Moves tiles (a cluster or one tile, named for the notice) from one placement to another. */
@@ -158,13 +178,17 @@ export function useLaidTiles(inlayId: string): LaidTiles {
       links: laid.links,
       unlinked: laid.unlinked,
       moved: laid.moved,
+      threads: laid.threads,
+      resolved: laid.resolved,
     };
     if (
       confirmed.tiles.length === 0 &&
       confirmed.removed.length === 0 &&
       confirmed.links.length === 0 &&
       confirmed.unlinked.length === 0 &&
-      Object.keys(confirmed.moved).length === 0
+      Object.keys(confirmed.moved).length === 0 &&
+      confirmed.threads.length === 0 &&
+      confirmed.resolved.length === 0
     )
       localStorage.removeItem(storageKey(inlayId));
     else localStorage.setItem(storageKey(inlayId), JSON.stringify(confirmed));
@@ -275,6 +299,22 @@ export function useLaidTiles(inlayId: string): LaidTiles {
         );
         return;
       }
+      case "comment": {
+        const { thread } = change;
+        setLaid((all) => ({
+          ...all,
+          threads: toggle(all.threads, thread, forwards, (t) => t.id === thread.id),
+        }));
+        return;
+      }
+      case "resolve": {
+        const { id } = change.thread;
+        setLaid((all) => ({
+          ...all,
+          resolved: toggle(all.resolved, id, forwards, (r) => r === id),
+        }));
+        return;
+      }
       case "move": {
         const to = forwards ? change.after : change.before;
         setLaid((all) => ({
@@ -304,6 +344,7 @@ export function useLaidTiles(inlayId: string): LaidTiles {
 
   const removed = useMemo(() => new Set(laid.removed), [laid.removed]);
   const unlinked = useMemo(() => new Set(laid.unlinked), [laid.unlinked]);
+  const resolved = useMemo(() => new Set(laid.resolved), [laid.resolved]);
 
   return {
     clusters: laid.clusters,
@@ -311,10 +352,30 @@ export function useLaidTiles(inlayId: string): LaidTiles {
     removed,
     links: laid.links,
     unlinked,
+    threads: laid.threads,
+    resolved,
+    comment: (thread: Comment) => perform({ kind: "comment", thread }),
+    reply: (thread: Comment, author: string, text: string) => {
+      const now = new Date();
+      const message = {
+        id: `${thread.id}-${now.getTime().toString(36)}`,
+        author,
+        text,
+        at: now.toISOString(),
+      };
+      setLaid((all) => {
+        const current = all.threads.find((t) => t.id === thread.id) ?? thread;
+        const next = { ...current, messages: [...current.messages, message] };
+        return { ...all, threads: [...all.threads.filter((t) => t.id !== thread.id), next] };
+      });
+    },
+    resolve: (thread: Comment) => perform({ kind: "resolve", thread }),
     moved: laid.moved,
     move: (name: string, before: Placement[], after: Placement[]) =>
       perform({ kind: "move", name, before, after }),
     edited:
+      laid.threads.length > 0 ||
+      laid.resolved.length > 0 ||
       Object.keys(laid.moved).length > 0 ||
       laid.tiles.length > 0 ||
       laid.removed.length > 0 ||
@@ -359,6 +420,8 @@ export function useLaidTiles(inlayId: string): LaidTiles {
         links: [],
         unlinked: [],
         moved: {},
+        threads: [],
+        resolved: [],
       }));
     }, []),
   };
