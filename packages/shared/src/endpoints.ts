@@ -4,6 +4,8 @@ import {
   GenerationJobSchema,
   IdSchema,
   InlayDetailSchema,
+  LaidStarterSchema,
+  LayStarterRequestSchema,
   LayTileRequestSchema,
   TileSchema,
 } from "./domain";
@@ -44,6 +46,13 @@ export const endpoints = {
     params: z.object({ id: IdSchema }),
     body: LayTileRequestSchema,
     response: TileSchema,
+  },
+  layStarter: {
+    method: "POST",
+    path: "/api/inlays/:id/starters",
+    params: z.object({ id: IdSchema }),
+    body: LayStarterRequestSchema,
+    response: LaidStarterSchema,
   },
   generateTile: {
     method: "POST",

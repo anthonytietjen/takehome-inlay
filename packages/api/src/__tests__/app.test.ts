@@ -2,6 +2,7 @@ import {
   ErrorResponseSchema,
   HealthResponseSchema,
   InlayDetailSchema,
+  LaidStarterSchema,
   TileSchema,
 } from "@inlay/shared";
 import { describe, expect, it } from "vitest";
@@ -122,6 +123,28 @@ describe("POST /api/inlays/:id/tiles", () => {
     const res = await lay("nope", { kind: "image", x: 0, y: 0 });
     expect(res.status).toBe(404);
     expect(ErrorResponseSchema.parse(await res.json()).error.code).toBe("NOT_FOUND");
+  });
+});
+
+describe("POST /api/inlays/:id/starters", () => {
+  const lay = (inlayId: string, body: unknown) =>
+    app.request(`/api/inlays/${inlayId}/starters`, {
+      method: "POST",
+      body: JSON.stringify(body),
+      headers: { "content-type": "application/json" },
+    });
+
+  it("returns the starter cluster and its tiles", async () => {
+    const res = await lay("first-run", { starter: "moodboard", x: 0, y: 0 });
+    expect(res.status).toBe(201);
+    const body = LaidStarterSchema.parse(await res.json());
+    expect(body.clusters[0]!.name).toBe("Moodboard & aesthetic deck");
+    expect(body.tiles).toHaveLength(4);
+  });
+
+  it("returns 400 for an unknown starter and 404 for an unknown inlay", async () => {
+    expect((await lay("first-run", { starter: "nope", x: 0, y: 0 })).status).toBe(400);
+    expect((await lay("nope", { starter: "story", x: 0, y: 0 })).status).toBe(404);
   });
 });
 

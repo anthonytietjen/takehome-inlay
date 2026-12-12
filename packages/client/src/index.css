@@ -1324,3 +1324,143 @@ a:focus-visible {
     animation: none;
   }
 }
+
+/* First run (spec 07): the empty-state panel sits over the canvas and lets
+   right-clicks through to it; only the presets take the pointer. */
+.first-run {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 96px 24px;
+  pointer-events: none;
+}
+
+.first-run .empty {
+  align-items: center;
+  gap: 24px;
+  max-width: 720px;
+}
+
+.first-run .caption {
+  margin: -8px 0 0;
+}
+
+.seed-ring {
+  position: relative;
+  width: 206px;
+  height: 206px;
+  animation: seed-drift 6s ease-in-out infinite;
+}
+
+.seed-ring svg,
+.seed-ring-outer,
+.seed-ring-inner,
+.seed-ring-core {
+  position: absolute;
+}
+
+.seed-ring svg,
+.seed-ring-outer {
+  inset: 0;
+}
+
+.seed-ring-outer,
+.seed-ring-inner {
+  border-radius: 50%;
+}
+
+.seed-ring-outer {
+  background: radial-gradient(
+    circle,
+    transparent 0 calc(50% - 1.2px),
+    var(--veil-2) calc(50% - 1.2px) 50%,
+    transparent 50%
+  );
+}
+
+.seed-ring-inner {
+  inset: 24px;
+  background: radial-gradient(
+    circle,
+    transparent 0 calc(50% - 1.2px),
+    var(--veil) calc(50% - 1.2px) 50%,
+    transparent 50%
+  );
+}
+
+.seed-ring svg {
+  animation: seed-spin 12s linear infinite;
+}
+
+.seed-ring-core {
+  left: 50%;
+  top: 50%;
+  width: 78px;
+  height: 78px;
+  margin: -39px 0 0 -39px;
+  border-radius: 999px;
+  background: var(--s2);
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.preset-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--veil);
+  color: var(--ink);
+  font: 400 14px / 1 var(--font);
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background 0.16s var(--ease);
+}
+
+.preset-button > span {
+  font-family: var(--font-mono);
+}
+
+.preset-button:hover {
+  background: var(--veil-2);
+}
+
+.preset-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@keyframes seed-drift {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes seed-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seed-ring,
+  .seed-ring svg {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .seed-ring {
+    display: none;
+  }
+}

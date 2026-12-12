@@ -64,7 +64,7 @@ describe("InlayView", () => {
     renderWithQuery(<InlayView inlayId="nope" />);
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByRole("heading", { name: "Inlay not found" })).toBeInTheDocument();
-    expect(within(alert).getByRole("link", { name: "Open the Descent board" })).toHaveAttribute(
+    expect(within(alert).getByRole("link", { name: "Open the Descent inlay" })).toHaveAttribute(
       "href",
       "/",
     );

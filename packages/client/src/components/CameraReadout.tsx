@@ -13,6 +13,7 @@ export function CameraReadout({
   onReset,
   onShowShortcuts,
   onResetScene,
+  resetSceneLabel = "Reset scene",
 }: {
   camera: Camera;
   viewport: RefObject<HTMLElement | null>;
@@ -21,6 +22,7 @@ export function CameraReadout({
   onShowShortcuts: () => void;
   /** Clears the tiles laid on the canvas. Shown only when there are some. */
   onResetScene?: () => void;
+  resetSceneLabel?: string;
 }) {
   const el = viewport.current;
   const { x, y } = centreOf(camera, {
@@ -46,7 +48,7 @@ export function CameraReadout({
         </button>
         {onResetScene && (
           <button type="button" className="readout-button mono-label" onClick={onResetScene}>
-            Reset scene
+            {resetSceneLabel}
           </button>
         )}
       </div>

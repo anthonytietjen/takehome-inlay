@@ -8,7 +8,7 @@ const SHORTCUTS: [keys: string[], action: string][] = [
   [["← → ↑ ↓"], "On the canvas: pan (hold ⇧ for bigger steps)"],
   [["⇧ Enter", "Right-click"], "On the canvas: lay a tile (long-press on a phone)"],
   [["+", "-"], "Zoom in and out"],
-  [["⇧ 1"], "Fit the whole board"],
+  [["⇧ 1"], "Fit the whole inlay"],
   [["⌘ 0"], "Zoom to 100%"],
   [["Drag", "Scroll"], "Pan with a mouse, trackpad or finger"],
   [["Pinch", "⌘ Scroll"], "Zoom at the pointer"],

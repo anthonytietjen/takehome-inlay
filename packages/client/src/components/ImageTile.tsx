@@ -1,8 +1,8 @@
 import type { Tile } from "@inlay/shared";
-import type { CSSProperties } from "react";
+import { useEffect, type CSSProperties } from "react";
 import { useControlsFrozen } from "../hooks/useCanvasTier";
 import { useClusterGrade } from "../hooks/useClusterGrade";
-import { isPending } from "../hooks/useLaidTiles";
+import { isPending, useAutostart } from "../hooks/useLaidTiles";
 import { useGeneration } from "../hooks/useGeneration";
 import { gradeFilter, gradeOverlays } from "../utils/grade";
 import { STATUS_LABELS } from "../utils/tileLabels";
@@ -26,6 +26,12 @@ export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSPro
   const { job, error, isStarting, generate } = useGeneration(tile.id);
   const { settings: grade } = useClusterGrade(tile.clusterId);
   const frozen = useControlsFrozen();
+  const takeAutostart = useAutostart();
+
+  // A starter's first plate starts generating as it appears (spec 07).
+  useEffect(() => {
+    if (takeAutostart(tile.id)) generate();
+  }, [takeAutostart, tile.id, generate]);
 
   const failure = error?.message ?? (job?.status === "failed" ? job.error : undefined);
   const running =
@@ -133,7 +139,7 @@ export function ImageTile({ tile, style }: { tile: ImageTileData; style?: CSSPro
 
       {large ? (
         <div className="image-controls" inert={frozen}>
-          <p className="prompt caption">{prompt}</p>
+          {prompt && <p className="prompt caption">{prompt}</p>}
           <div className="chips">
             {chips.slice(0, VISIBLE_CHIPS).map((chip) => (
               <span key={chip} className="chip">
