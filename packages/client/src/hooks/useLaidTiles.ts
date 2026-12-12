@@ -26,6 +26,7 @@ import {
 } from "react";
 import { z } from "zod";
 import { call } from "../utils/apiClient";
+import { trackWrite } from "./useSync";
 
 /** Tiles and clusters waiting for the api to confirm them have an id that starts with this. */
 const PENDING = "pending-";
@@ -219,7 +220,7 @@ export function useLaidTiles(inlayId: string): LaidTiles {
         tiles: [...all.tiles, ...pending.tiles],
       }));
       try {
-        const confirmed = await request();
+        const confirmed = await trackWrite(request());
         onConfirmed?.(confirmed);
         // A new change clears what was undone (spec 12: the spatial stack).
         history.current = {

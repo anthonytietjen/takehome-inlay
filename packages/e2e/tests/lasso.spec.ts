@@ -53,7 +53,9 @@ test.describe("lasso", () => {
     await expect(selected(page)).toHaveCount(2);
     await expect(tile(page, BEATS).getByText("Selected", { exact: true })).toBeVisible();
     await expect(tile(page, SHAFT).getByText("Selected", { exact: true })).toBeVisible();
-    await expect(page.getByRole("status")).toContainText("2 tiles selected");
+    await expect(page.getByRole("status").and(page.locator(".toast"))).toContainText(
+      "2 tiles selected",
+    );
     // Back to Select, so the selection can be moved straight away.
     await expect(tool(page, "Select")).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("Escape");
@@ -65,7 +67,9 @@ test.describe("lasso", () => {
     await lasso(page, around([await centre(page, BEATS), await centre(page, SHAFT)]));
     await page.keyboard.press("Backspace");
     await expect(page.getByRole("article")).toHaveCount(before - 2);
-    await expect(page.getByRole("status")).toContainText("Deleted 2 tiles");
+    await expect(page.getByRole("status").and(page.locator(".toast"))).toContainText(
+      "Deleted 2 tiles",
+    );
     await page.getByRole("button", { name: /Undo/ }).click();
     await expect(page.getByRole("article")).toHaveCount(before);
   });

@@ -40,7 +40,7 @@ test.describe("dock", () => {
     await page.mouse.move(head.x - 100, head.y + 60, { steps: 6 });
     await page.mouse.up();
     await expect(coords(page)).not.toHaveText(before!);
-    await expect(page.getByRole("status")).toHaveCount(0);
+    await expect(page.getByRole("status").and(page.locator(".toast"))).toHaveCount(0);
     await tool(page, "Select").click();
     await expect(tool(page, "Select")).toHaveAttribute("aria-pressed", "true");
   });
@@ -68,7 +68,9 @@ test.describe("dock", () => {
     await expect(page.getByTestId("filament-draft")).toHaveCount(1);
     await page.mouse.up();
     await expect(page.getByTestId("filament")).toHaveCount(2);
-    await expect(page.getByRole("status")).toContainText(`Linked: ${BEATS}`);
+    await expect(page.getByRole("status").and(page.locator(".toast"))).toContainText(
+      `Linked: ${BEATS}`,
+    );
   });
 
   test("dims until there is something to select", async ({ page }) => {

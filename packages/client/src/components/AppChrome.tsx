@@ -1,4 +1,5 @@
 import { useActiveJobCount } from "../hooks/useActiveJobCount";
+import { useSyncState, type SyncState } from "../hooks/useSync";
 
 /**
  * Floating chrome over the canvas (spec 03): wordmark, inlay name, sync and refining state.
@@ -25,10 +26,7 @@ export function AppChrome({
           <>
             <span className="chrome-divider" aria-hidden />
             <h1 className="chrome-name">{inlayName}</h1>
-            <span className="capsule">
-              <span className="capsule-ring" aria-hidden />
-              <span className="mono-label">Synced to cloud</span>
-            </span>
+            <SyncCapsule />
           </>
         ) : (
           loading && (
@@ -82,5 +80,25 @@ function Logo() {
       />
       <rect x="4.6" y="4.6" width="6.8" height="6.8" rx="2" fill="var(--accent)" />
     </svg>
+  );
+}
+
+const SYNC_LABELS: Record<SyncState, string> = {
+  synced: "Synced to cloud",
+  saving: "Saving edits…",
+  offline: "Offline · Saved",
+};
+
+/**
+ * The system health capsule (spec 09): saving while an api write is in flight, offline
+ * (amber, since edits are kept in the browser) when the browser has no network.
+ */
+function SyncCapsule() {
+  const state = useSyncState();
+  return (
+    <span role="status" aria-label="Sync" className="capsule" data-state={state}>
+      <span className="capsule-ring" aria-hidden />
+      <span className="mono-label">{SYNC_LABELS[state]}</span>
+    </span>
   );
 }
