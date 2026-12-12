@@ -157,6 +157,14 @@ export function useCamera(viewportRef: RefObject<HTMLElement | null>, scene: Rec
     const target = e.target as Element;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     if (target.closest(e.pointerType === "touch" ? TOUCH_NO_PAN : MOUSE_NO_PAN)) return;
+    if (e.pointerType === "mouse") {
+      // A press on the ground may become a pan, so it must not start a text selection
+      // that sweeps across the tiles. Cancelling that also skips the browser's focus
+      // move and selection clear, so do both here.
+      e.preventDefault();
+      window.getSelection()?.removeAllRanges();
+      e.currentTarget.focus({ preventScroll: true });
+    }
     pointers.current.set(e.pointerId, {
       x: e.clientX,
       y: e.clientY,
