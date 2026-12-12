@@ -14,6 +14,7 @@ const SHORTCUTS: [keys: string[], action: string][] = [
   [["Drag", "Scroll"], "Pan with a mouse, trackpad or finger"],
   [["V"], "Select tool: drag tiles and clusters"],
   [["H", "Hold Space"], "Pan tool: drag anywhere, even on a tile, to pan"],
+  [["M"], "Show or hide the map (Altitude)"],
   [["Pinch", "⌘ Scroll"], "Zoom at the pointer"],
   [["⇧ ← → ↑ ↓"], "On a tile: move its cluster (or the tile) one step"],
   [["L"], "On a tile: link it to another (arrows aim, Enter links)"],

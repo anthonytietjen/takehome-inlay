@@ -2196,3 +2196,114 @@ a:focus-visible {
 .canvas-viewport[data-tool="link"] {
   cursor: crosshair;
 }
+
+/* Altitude, the radar (spec 10): a 320px panel above the readout, bottom right. */
+.radar {
+  position: fixed;
+  z-index: 10;
+  right: 24px;
+  bottom: 84px;
+  width: 320px;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--s1);
+}
+
+.radar-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 0;
+}
+
+.radar-title {
+  flex: 1;
+  margin: 0;
+  font: 400 14px / 1 var(--font);
+  letter-spacing: -0.02em;
+}
+
+.radar-map {
+  position: relative;
+  height: 186px;
+  margin: 12px;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  background: var(--obs);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.radar-tile {
+  position: absolute;
+  border-radius: 2px;
+  background: var(--veil-2);
+}
+
+.radar-tile[data-failed] {
+  background: var(--signal);
+}
+
+.radar-dot {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.radar-label {
+  position: absolute;
+  font: 500 12px / 1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+
+.radar-failed {
+  left: 0;
+  bottom: calc(100% + 2px);
+  color: var(--signal);
+}
+
+.radar-cluster {
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.radar-cluster:hover {
+  color: var(--ink);
+}
+
+.radar-cluster:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.radar-you {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--ink);
+  border-radius: var(--r-sm);
+  pointer-events: none;
+}
+
+.radar-you-label {
+  color: var(--ink);
+}
+
+@media (max-width: 760px) {
+  .radar {
+    bottom: 128px;
+    right: 16px;
+  }
+}
