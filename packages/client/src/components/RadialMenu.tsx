@@ -108,7 +108,7 @@ export function RadialMenu({
       >
         <span className="radial-disc" aria-hidden />
         <span className="radial-hub mono-label" aria-hidden>
-          Lay
+          Extrude
           <br />
           here
         </span>

@@ -1283,8 +1283,16 @@ a:focus-visible {
     color 0.16s var(--ease);
 }
 
+/* As in the design: tight mono labels that wrap inside the 66px petal
+   ("IMAGE / TILE"), with no tracking. */
 .radial-petal .mono-label {
-  white-space: nowrap;
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+/* The petal with focus (the first one, on open) reads in full ink. */
+.radial-petal:focus:not(:disabled) {
+  color: var(--ink);
 }
 
 .radial-petal:hover:not(:disabled),
