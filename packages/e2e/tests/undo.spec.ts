@@ -24,7 +24,9 @@ test.describe("delete and undo", () => {
     await tile(page, CHAMBER).focus();
     await page.keyboard.press("Delete");
     await expect(tile(page, CHAMBER)).toHaveCount(0);
-    await expect(page.getByRole("status")).toContainText(`Deleted ${CHAMBER}`);
+    await expect(page.getByRole("status").and(page.locator(".toast"))).toContainText(
+      `Deleted ${CHAMBER}`,
+    );
 
     await page.keyboard.press("ControlOrMeta+z");
     await expect(tile(page, CHAMBER)).toBeVisible();
@@ -38,7 +40,11 @@ test.describe("delete and undo", () => {
     await tile(page, DECK).focus();
     await page.keyboard.press("Backspace");
     await expect(tile(page, DECK)).toHaveCount(0);
-    await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
+    await page
+      .getByRole("status")
+      .and(page.locator(".toast"))
+      .getByRole("button", { name: "Undo" })
+      .click();
     await expect(tile(page, DECK)).toBeVisible();
   });
 
