@@ -119,4 +119,28 @@ test.describe("moving clusters and tiles", () => {
     await page.getByRole("button", { name: "Reset scene" }).click();
     await expect(tile(page, CHAMBER)).not.toHaveAttribute("style", moved);
   });
+
+  test("tiles and clusters still move when zoomed out of the Interactive tier", async ({
+    page,
+  }) => {
+    await page.getByTestId("canvas-ground").focus();
+    await page.keyboard.press("-");
+    await page.keyboard.press("-");
+    await expect(page.getByTestId("canvas-ground")).toHaveAttribute("data-tier", "Read-only");
+
+    const before = await box(page, CHAMBER);
+    await dragChamber(page, 60, 50);
+    const after = await box(page, CHAMBER);
+    expect(after.x - before.x).toBeCloseTo(60, 0);
+    expect(after.y - before.y).toBeCloseTo(50, 0);
+
+    const step = 30 * (await zoom(page));
+    await tile(page, CHAMBER).focus();
+    await page.keyboard.press("Shift+ArrowDown");
+    expect((await box(page, CHAMBER)).y - after.y).toBeCloseTo(step, 0);
+
+    const beats = await box(page, BEATS);
+    await dragLabel(page, -40, 30);
+    expect((await box(page, BEATS)).x - beats.x).toBeCloseTo(-40, 0);
+  });
 });

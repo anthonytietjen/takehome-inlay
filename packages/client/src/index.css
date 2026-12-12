@@ -866,11 +866,6 @@ p {
   cursor: grabbing;
 }
 
-[data-tier="Read-only"] .canvas > .tile .tile-head,
-[data-tier="Blueprint"] .canvas > .tile .tile-head {
-  cursor: auto;
-}
-
 /* Bottom readout (spec 03) */
 .readout {
   position: fixed;
