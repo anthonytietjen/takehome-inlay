@@ -2307,3 +2307,74 @@ a:focus-visible {
     right: 16px;
   }
 }
+
+/* Off-screen markers (spec 03 and 10): on the edge toward a cluster that's out of view. */
+.edge-marker {
+  position: fixed;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 280px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--s1);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.edge-marker[data-side="east"] {
+  padding-left: 14px;
+  transform: translate(-100%, -50%);
+}
+
+.edge-marker[data-side="west"] {
+  padding-right: 14px;
+  transform: translate(0, -50%);
+}
+
+.edge-marker[data-side="north"] {
+  transform: translate(-50%, 0);
+}
+
+.edge-marker[data-side="south"] {
+  transform: translate(-50%, -100%);
+}
+
+.edge-marker:hover {
+  background: var(--s2);
+}
+
+.edge-marker:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.edge-marker-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.edge-marker[data-side="east"] .edge-marker-text {
+  align-items: flex-end;
+}
+
+.edge-marker[data-side="west"] .edge-marker-text {
+  align-items: flex-start;
+}
+
+.edge-marker-name,
+.edge-marker-compact {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.edge-marker-name {
+  font: 400 14px / 1 var(--font);
+  letter-spacing: -0.02em;
+}

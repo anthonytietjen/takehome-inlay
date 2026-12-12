@@ -53,6 +53,7 @@ import { RadialMenu, type PetalPick } from "./RadialMenu";
 import { CommentCard, CommentPin, ME } from "./Comments";
 import { Dock, type Tool } from "./Dock";
 import { Radar } from "./Radar";
+import { OffscreenMarkers } from "./OffscreenMarkers";
 import { useJobStates } from "../hooks/useJobStates";
 import { viewOf } from "../utils/radar";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -688,12 +689,17 @@ export function Canvas({
     }
   };
 
-  /** Frames a whole cluster, its label included. */
-  const flyToCluster = (cluster: Cluster) => {
-    const members = tiles.filter((t) => t.clusterId === cluster.id);
-    const bed = boundsOf(members, CLUSTER_PADDING);
-    flyTo({ ...bed, y: bed.y - LABEL_OFFSET, h: bed.h + LABEL_OFFSET });
+  /** A cluster's bed with its label: what flying to it frames. */
+  const clusterRect = (cluster: Cluster) => {
+    const bed = boundsOf(
+      tiles.filter((t) => t.clusterId === cluster.id),
+      CLUSTER_PADDING,
+    );
+    return { ...bed, y: bed.y - LABEL_OFFSET, h: bed.h + LABEL_OFFSET };
   };
+
+  /** Frames a whole cluster, its label included. */
+  const flyToCluster = (cluster: Cluster) => flyTo(clusterRect(cluster));
 
   const focusTile = (id: string) =>
     viewportRef.current
@@ -993,6 +999,20 @@ export function Canvas({
               onMap={() => setMapOpen((open) => !open)}
               empty={empty}
             />
+            {camera && !empty && (
+              <OffscreenMarkers
+                clusters={clusters
+                  .map((cluster) => ({
+                    cluster,
+                    tiles: tiles.filter((t) => t.clusterId === cluster.id).length,
+                  }))
+                  .filter((c) => c.tiles > 0)
+                  .map((c) => ({ ...c, rect: clusterRect(c.cluster) }))}
+                view={viewOf(camera, viewport)}
+                viewport={viewport}
+                onFly={flyToCluster}
+              />
+            )}
             {mapOpen && !empty && camera && (
               <Radar
                 tiles={tiles}
