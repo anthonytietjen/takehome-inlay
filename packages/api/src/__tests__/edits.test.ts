@@ -13,6 +13,37 @@ const send = (method: string, path: string, body?: unknown) =>
   });
 const at = "2026-12-12T09:00:00.000Z";
 
+describe("POST /api/inlays/:id/clusters", () => {
+  it("makes a stamped cluster around known tiles", async () => {
+    const res = await send("POST", "/api/inlays/descent/clusters", {
+      name: "Untitled cluster",
+      tileIds: ["chamber-plate-02", "new-image-abc"],
+    });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({
+      name: "Untitled cluster",
+      id: expect.stringMatching(/^new-cluster-/),
+    });
+  });
+
+  it("refuses a blank name, no tiles, an unknown tile and an unknown inlay", async () => {
+    const url = "/api/inlays/descent/clusters";
+    expect((await send("POST", url, { name: " ", tileIds: ["chamber-plate-02"] })).status).toBe(
+      400,
+    );
+    expect((await send("POST", url, { name: "A", tileIds: [] })).status).toBe(400);
+    expect((await send("POST", url, { name: "A", tileIds: ["nope"] })).status).toBe(404);
+    expect(
+      (
+        await send("POST", "/api/inlays/nope/clusters", {
+          name: "A",
+          tileIds: ["chamber-plate-02"],
+        })
+      ).status,
+    ).toBe(404);
+  });
+});
+
 describe("tile edits", () => {
   it("moves stored and laid tiles, stamping the time", async () => {
     for (const id of ["helmet-lamp-cu", "new-thought-abc"]) {

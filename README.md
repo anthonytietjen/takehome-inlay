@@ -19,7 +19,7 @@ The design handoff describes a full product. I built the core loop first (the ca
 - **Tiles:** image, thought, mood and deck. Moving a Deck's controls re-grades its cluster's images live
 - **Generation:** queued, refining with progress, done, or failed with Retry (simulated)
 - **States:** skeleton loading, a first-run empty inlay with three starter presets, not found and error dialogs, and the sync capsule (Synced to cloud, Saving edits…, or Offline · Saved in amber)
-- **Creating tiles:** the radial menu (right-click), and extruding from an edge bead by click or drag, with ratio snapping
+- **Creating tiles:** the radial menu (right-click), and extruding from an edge bead by click or drag, with ratio snapping. Extruding from a floating tile makes a new cluster of the two
 - **Arranging:** move clusters and floating tiles, link tiles with filaments, delete, and undo or redo (⌘Z, ⇧⌘Z)
 - **Getting around:** ⌘K search that flies the camera to a result (searched on the api with `?q=&limit=`, plus tiles laid in the browser), the Altitude minimap (M) and edge markers for clusters out of view
 - **Dock:** Select, Pan, Lasso (select several tiles to move or delete together) and Link
@@ -35,7 +35,7 @@ The design handoff describes a full product. I built the core loop first (the ca
 
 **Out of scope for now**
 
-- Dragging a tile into or out of a cluster (the bento snap), and minimising clusters
+- Dragging a tile into or out of a cluster (the bento snap), and renaming or minimising clusters
 - Snap guides while extruding, and filaments that carry a reference (a link changes nothing yet)
 - Upscale, Fork and Edit parameters on image tiles, and the Frame petal
 - Saving deck changes (they're live but local to the session)

@@ -44,5 +44,12 @@ export type CommentState = z.infer<typeof CommentStateSchema>;
 export const isClientLinkId = (id: string) => /^link-[0-9a-z]+(?:-[0-9a-z]+)+$/.test(id);
 export const isClientCommentId = (id: string) => /^comment-[0-9a-z]+$/.test(id);
 
+/** Body of `POST /api/inlays/:id/clusters`: a name, and the tiles that make it up. */
+export const CreateClusterRequestSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  tileIds: z.array(IdSchema).min(1).max(50),
+});
+export type CreateClusterRequest = z.infer<typeof CreateClusterRequestSchema>;
+
 /** No content (a 204): the client reads it as null. */
 export const NoContentSchema = z.null();

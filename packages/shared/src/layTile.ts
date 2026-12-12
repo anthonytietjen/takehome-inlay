@@ -1,4 +1,5 @@
 import type {
+  Cluster,
   LaidStarter,
   LayStarterRequest,
   LayTileRequest,
@@ -144,7 +145,7 @@ export function newStarter(
   const height = Math.max(...specs.map((t) => t.y + t.h));
   const left = Math.round(x - width / 2);
   const top = Math.round(y - height / 2);
-  const cluster = { id: `new-cluster-${stamp(now, random)}`, name: STARTER_NAMES[starter] };
+  const cluster = newCluster(STARTER_NAMES[starter], now, random);
 
   const tiles = specs.map((spec): Tile => {
     const tile = newTile({ kind: spec.kind, x: 0, y: 0 }, now, random);
@@ -172,4 +173,13 @@ export function newStarter(
     }
   });
   return { clusters: [cluster], tiles };
+}
+
+/** A new cluster with a stamped id, as `POST /api/inlays/:id/clusters` makes it. */
+export function newCluster(
+  name: string,
+  now: number = Date.now(),
+  random: () => number = Math.random,
+): Cluster {
+  return { id: `new-cluster-${stamp(now, random)}`, name };
 }

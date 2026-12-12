@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  ClusterSchema,
   CommentMessageSchema,
   CommentSchema,
   GenerateRequestSchema,
@@ -15,6 +16,7 @@ import {
 import { HealthResponseSchema } from "./schemas";
 import { SearchQuerySchema, SearchResponseSchema } from "./search";
 import {
+  CreateClusterRequestSchema,
   CommentRequestSchema,
   CommentStateSchema,
   LinkRequestSchema,
@@ -89,6 +91,13 @@ export const endpoints = {
     path: "/api/jobs/:id",
     params: z.object({ id: IdSchema }),
     response: GenerationJobSchema,
+  },
+  createCluster: {
+    method: "POST",
+    path: "/api/inlays/:id/clusters",
+    params: z.object({ id: IdSchema }),
+    body: CreateClusterRequestSchema,
+    response: ClusterSchema,
   },
   moveTile: {
     method: "PATCH",

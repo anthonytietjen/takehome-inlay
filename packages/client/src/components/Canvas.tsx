@@ -93,6 +93,8 @@ type Extrusion = {
   /** The live readout while dragging, e.g. "Pulling: 74 × 126". */
   label?: string;
   clusterId: string | null;
+  /** The tile it was pulled from: a floating one joins the new tile in a new cluster. */
+  parentId: string;
   viaKeyboard: boolean;
   /** The ghost's centre in window coordinates, where the picker sits. */
   at: { x: number; y: number };
@@ -154,9 +156,10 @@ export function Canvas({
     () =>
       [...detail.tiles.filter((t) => !laid.removed.has(t.id)), ...laid.tiles].map((t) => {
         const at = laid.moved[t.id];
-        return at ? { ...t, ...at } : t;
+        const clusterId = laid.joined[t.id];
+        return at || clusterId ? { ...t, ...at, ...(clusterId && { clusterId }) } : t;
       }),
-    [detail.tiles, laid.moved, laid.removed, laid.tiles],
+    [detail.tiles, laid.joined, laid.moved, laid.removed, laid.tiles],
   );
   /** What the api stores, so search asks it about these and searches the rest here. */
   const storedTileIds = useMemo(() => new Set(detail.tiles.map((t) => t.id)), [detail.tiles]);
@@ -294,6 +297,7 @@ export function Canvas({
       phase: "choosing",
       ghost,
       clusterId: parent.clusterId,
+      parentId: parent.id,
       viaKeyboard,
       at: toWindow(ghost),
     });
@@ -325,6 +329,7 @@ export function Canvas({
       ghost: dragged.ghost,
       label: ghostLabel(dragged),
       clusterId: parent.clusterId,
+      parentId: parent.id,
       viaKeyboard: false,
       at: { x: 0, y: 0 },
     });
@@ -344,14 +349,16 @@ export function Canvas({
 
   const pickExtruded = async (kind: TileKind, title: string) => {
     if (!extrusion) return;
-    const { ghost, clusterId, viaKeyboard } = extrusion;
+    const { ghost, clusterId, parentId, viaKeyboard } = extrusion;
     setExtrusion(null);
+    // From a floating tile, the two become a new cluster (spec 04, the promo reel).
     const tile = await laid.lay(
       kind,
       { x: ghost.x + ghost.w / 2, y: ghost.y + ghost.h / 2 },
       { w: ghost.w, h: ghost.h, clusterId, title },
+      clusterId ? undefined : parentId,
     );
-    if (tile && clusterId) setNotice({ text: "Joined: one cluster" });
+    if (tile) setNotice({ text: "Joined: one cluster" });
     if (tile && viaKeyboard) requestAnimationFrame(() => focusTile(tile.id));
   };
 
