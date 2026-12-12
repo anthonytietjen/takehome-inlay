@@ -142,6 +142,10 @@ p {
   color: var(--ink-2);
 }
 
+.status-selected {
+  color: var(--ink);
+}
+
 .tag {
   flex: none;
   display: inline-flex;
@@ -2181,6 +2185,7 @@ a:focus-visible {
 
 /* Pan and Link: presses go past the tiles' controls to the canvas. */
 .canvas-viewport[data-tool="pan"] .canvas,
+.canvas-viewport[data-tool="lasso"] .canvas,
 .canvas-viewport[data-tool="link"] .canvas {
   pointer-events: none;
 }
@@ -2193,7 +2198,8 @@ a:focus-visible {
   cursor: grabbing;
 }
 
-.canvas-viewport[data-tool="link"] {
+.canvas-viewport[data-tool="link"],
+.canvas-viewport[data-tool="lasso"] {
   cursor: crosshair;
 }
 
@@ -2377,4 +2383,37 @@ a:focus-visible {
 .edge-marker-name {
   font: 400 14px / 1 var(--font);
   letter-spacing: -0.02em;
+}
+
+/* The lasso's loop, dashed like the dock's Lasso icon. */
+.lasso {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.lasso path {
+  fill: rgba(145, 132, 217, 0.08);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 5;
+  stroke-linejoin: round;
+}
+
+/* Selected (spec 04 tile states): four 6px --ink-2 squares on the corners, drawn in
+   the canvas layer over the tile (the tile clips its own overflow). */
+.selection-corners {
+  position: absolute;
+  z-index: 3;
+  margin: -3px;
+  padding: 3px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--ink-2), var(--ink-2)) left top / 6px 6px no-repeat,
+    linear-gradient(var(--ink-2), var(--ink-2)) right top / 6px 6px no-repeat,
+    linear-gradient(var(--ink-2), var(--ink-2)) left bottom / 6px 6px no-repeat,
+    linear-gradient(var(--ink-2), var(--ink-2)) right bottom / 6px 6px no-repeat;
 }

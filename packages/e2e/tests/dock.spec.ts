@@ -24,7 +24,7 @@ test.describe("dock", () => {
     ]);
     await expect(tool(page, "Select")).toHaveAttribute("aria-pressed", "true");
     await expect(tool(page, "Pan")).toHaveAttribute("aria-pressed", "false");
-    await expect(tool(page, "Lasso")).toBeDisabled();
+    await expect(tool(page, "Lasso")).toBeEnabled();
     const box = (await dock(page).boundingBox())!;
     const width = page.viewportSize()!.width;
     expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(2);

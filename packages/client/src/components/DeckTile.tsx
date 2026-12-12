@@ -5,6 +5,7 @@ import { useClusterGrade } from "../hooks/useClusterGrade";
 import { clampUnit, type DeckSettings } from "../utils/grade";
 import { STATUS_LABELS } from "../utils/tileLabels";
 import { NewPill, TileStatus } from "./TileStatus";
+import { useIsSelected } from "../hooks/useSelection";
 
 type DeckTileData = Extract<Tile, { kind: "deck" }>;
 
@@ -28,6 +29,7 @@ export function DeckTile({ tile, style }: { tile: DeckTileData; style?: CSSPrope
   const { settings: live, update } = useClusterGrade(tile.clusterId);
   const settings = live ?? tile.content;
   const frozen = useControlsFrozen();
+  const selected = useIsSelected(tile.id);
 
   return (
     <article
@@ -35,13 +37,18 @@ export function DeckTile({ tile, style }: { tile: DeckTileData; style?: CSSPrope
       aria-label={tile.title}
       aria-roledescription="Deck tile"
       data-tile-id={tile.id}
+      data-selected={selected || undefined}
       tabIndex={0}
       style={style}
     >
       <header className="tile-head">
         <h3 className="tile-title">{tile.title}</h3>
         <NewPill tileId={tile.id} />
-        <TileStatus label={STATUS_LABELS[tile.status]} />
+        {selected ? (
+          <TileStatus label="Selected" tone="selected" />
+        ) : (
+          <TileStatus label={STATUS_LABELS[tile.status]} />
+        )}
       </header>
       <div className="deck" inert={frozen}>
         <Dial value={settings.drift} />

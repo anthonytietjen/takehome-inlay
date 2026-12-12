@@ -4,6 +4,7 @@ import { KIND_LABELS, STATUS_LABELS } from "../utils/tileLabels";
 import { DeckTile } from "./DeckTile";
 import { ImageTile } from "./ImageTile";
 import { NewPill, TileStatus } from "./TileStatus";
+import { useIsSelected } from "../hooks/useSelection";
 
 /** One tile, drawn at its position. The body depends on the tile's kind. */
 export function TileCard({ tile, style }: { tile: Tile; style?: CSSProperties }) {
@@ -11,20 +12,34 @@ export function TileCard({ tile, style }: { tile: Tile; style?: CSSProperties })
   if (tile.kind === "image") return <ImageTile tile={tile} style={style} />;
   // Deck tiles hold live controls, so they have their own component too.
   if (tile.kind === "deck") return <DeckTile tile={tile} style={style} />;
+  return <PlainTile tile={tile} style={style} />;
+}
 
+/** A thought or mood tile. */
+function PlainTile({
+  tile,
+  style,
+}: {
+  tile: Extract<Tile, { kind: "thought" | "mood" }>;
+  style?: CSSProperties;
+}) {
+  const selected = useIsSelected(tile.id);
   return (
     <article
       className="tile"
       aria-label={tile.title}
       aria-roledescription={`${KIND_LABELS[tile.kind]} tile`}
       data-tile-id={tile.id}
+      data-selected={selected || undefined}
       tabIndex={0}
       style={style}
     >
       <header className="tile-head">
         <h3 className="tile-title">{tile.title}</h3>
         <NewPill tileId={tile.id} />
-        {tile.kind === "mood" ? (
+        {selected ? (
+          <TileStatus label="Selected" tone="selected" />
+        ) : tile.kind === "mood" ? (
           <TileStatus label={tile.content.label} tone="ink" />
         ) : (
           <TileStatus label={STATUS_LABELS[tile.status]} />

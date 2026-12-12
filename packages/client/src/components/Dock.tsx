@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 /** What a drag on the canvas does. */
-export type Tool = "select" | "pan" | "link";
+export type Tool = "select" | "pan" | "lasso" | "link";
 
 type DockItem = {
   label: string;
@@ -10,7 +10,7 @@ type DockItem = {
   icon: ReactNode;
 };
 
-/** The dock's tools, with the design's icons (spec 03). Lasso isn't built yet. */
+/** The dock's tools, with the design's icons (spec 03). */
 const ITEMS: DockItem[] = [
   {
     label: "Select",
@@ -28,7 +28,7 @@ const ITEMS: DockItem[] = [
   },
   {
     label: "Lasso",
-    tool: null,
+    tool: "lasso",
     icon: (
       <>
         <path
