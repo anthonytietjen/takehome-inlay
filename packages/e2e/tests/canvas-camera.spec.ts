@@ -44,9 +44,14 @@ test.describe("canvas camera", () => {
     const coordsBefore = await readout.getByTestId("coords").textContent();
     const before = await tileBox(page);
 
-    await page.mouse.move(640, 690);
+    // Open ground beside the cluster, clear of the dock at the bottom centre.
+    const hit = await page.evaluate(() =>
+      document.elementFromPoint(900, 630)?.getAttribute("data-testid"),
+    );
+    expect(hit).toBe("canvas-ground");
+    await page.mouse.move(900, 630);
     await page.mouse.down();
-    await page.mouse.move(540, 640, { steps: 5 });
+    await page.mouse.move(800, 580, { steps: 5 });
     await page.mouse.up();
 
     const after = await tileBox(page);

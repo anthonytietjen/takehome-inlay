@@ -2090,3 +2090,109 @@ a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 0;
 }
+
+/* The dock (spec 03): the canvas tools, bottom centre. The current tool sits on the
+   veil in ink; the rest are --ink-2. All dim until there is something to select. */
+.dock {
+  position: fixed;
+  z-index: 10;
+  left: 50%;
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--s1);
+  transform: translateX(-50%);
+}
+
+.dock-tool {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink-2);
+  font: 400 14px / 1 var(--font);
+  letter-spacing: -0.02em;
+  cursor: pointer;
+}
+
+.dock-tool:first-child {
+  border-top-left-radius: 999px;
+  border-bottom-left-radius: 999px;
+}
+
+.dock-tool:last-child {
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
+}
+
+.dock-tool:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.dock-tool[aria-pressed="true"] {
+  background: var(--veil);
+  color: var(--ink);
+}
+
+.dock-tool[aria-pressed="true"] .dock-fill {
+  fill: currentColor;
+}
+
+.dock-tool:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.dock-tool:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.dock-divider {
+  width: 1px;
+  height: 22px;
+  margin: 0 5px;
+  background: var(--ink);
+}
+
+/* Not enough room beside the readouts: icons only, then above them. */
+@media (max-width: 1180px) {
+  .dock-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 760px) {
+  .dock {
+    bottom: 76px;
+  }
+}
+
+/* Pan and Link: presses go past the tiles' controls to the canvas. */
+.canvas-viewport[data-tool="pan"] .canvas,
+.canvas-viewport[data-tool="link"] .canvas {
+  pointer-events: none;
+}
+
+.canvas-viewport[data-tool="pan"] {
+  cursor: grab;
+}
+
+.canvas-viewport[data-tool="pan"]:active {
+  cursor: grabbing;
+}
+
+.canvas-viewport[data-tool="link"] {
+  cursor: crosshair;
+}

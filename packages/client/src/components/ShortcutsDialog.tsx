@@ -12,6 +12,8 @@ const SHORTCUTS: [keys: string[], action: string][] = [
   [["⇧ 1"], "Fit the whole inlay"],
   [["⌘ 0"], "Zoom to 100%"],
   [["Drag", "Scroll"], "Pan with a mouse, trackpad or finger"],
+  [["V"], "Select tool: drag tiles and clusters"],
+  [["H", "Hold Space"], "Pan tool: drag anywhere, even on a tile, to pan"],
   [["Pinch", "⌘ Scroll"], "Zoom at the pointer"],
   [["⇧ ← → ↑ ↓"], "On a tile: move its cluster (or the tile) one step"],
   [["L"], "On a tile: link it to another (arrows aim, Enter links)"],

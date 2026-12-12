@@ -44,12 +44,13 @@ import { ARROW_DIRECTIONS, nextInDirection, type Direction } from "../utils/spat
 import { CameraReadout } from "./CameraReadout";
 import { ExtrudeBeads, ExtrudeGhost, ExtrudePicker } from "./Extrude";
 import { DockingPorts, FilamentLayer, type FilamentDraft } from "./Filaments";
-import { linkBetween, type Port } from "../utils/filaments";
+import { linkBetween, nearestPort, type Port } from "../utils/filaments";
 import { blocked, bodyOf, MOVE_STEP, shifted } from "../utils/move";
 import { FirstRun } from "./FirstRun";
 import { Omnibar, type SearchChoice } from "./Omnibar";
 import { RadialMenu, type PetalPick } from "./RadialMenu";
 import { CommentCard, CommentPin, ME } from "./Comments";
+import { Dock, type Tool } from "./Dock";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { TileCard } from "./TileCard";
 
@@ -176,6 +177,40 @@ export function Canvas({
     (FilamentDraft & { from: Tile; target: Tile | null; viaKeyboard: boolean }) | null
   >(null);
   const [pulseId, setPulseId] = useState<string | null>(null);
+  // The dock's tool, and Pan held on for as long as Space is down.
+  const [chosenTool, setTool] = useState<Tool>("select");
+  const [spaceHeld, setSpaceHeld] = useState(false);
+  const tool: Tool = spaceHeld ? "pan" : chosenTool;
+  const linkDrag = useRef(false);
+  const empty = tiles.length === 0;
+  useEffect(() => {
+    if (empty) return;
+    /** Keys typed into a field, or pressed on a control that Space activates, aren't tools. */
+    const typing = (e: globalThis.KeyboardEvent) =>
+      (e.target as Element).closest?.(
+        "input, textarea, select, [contenteditable], dialog[open]",
+      ) !== null;
+    const onDown = (e: globalThis.KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || typing(e)) return;
+      if (e.key === " " && !(e.target as Element).closest?.("button")) {
+        e.preventDefault();
+        setSpaceHeld(true);
+      } else if (!e.repeat && (e.key === "v" || e.key === "V")) setTool("select");
+      else if (!e.repeat && (e.key === "h" || e.key === "H")) setTool("pan");
+    };
+    const onUp = (e: globalThis.KeyboardEvent) => {
+      if (e.key === " ") setSpaceHeld(false);
+    };
+    const onBlur = () => setSpaceHeld(false);
+    window.addEventListener("keydown", onDown);
+    window.addEventListener("keyup", onUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onDown);
+      window.removeEventListener("keyup", onUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [empty]);
   // Comments (spec 10): the open thread's id (or DRAFT), and where a new one is pinned.
   const [openComment, setOpenComment] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
@@ -384,9 +419,31 @@ export function Canvas({
     live: boolean;
   } | null>(null);
 
+  /** The topmost tile at a window point (the Link tool's presses pass through tiles). */
+  const tileUnder = (client: { x: number; y: number }, except?: string) => {
+    const at = toCanvas(client);
+    return (
+      tiles.findLast(
+        (t) =>
+          t.id !== except && at.x >= t.x && at.x <= t.x + t.w && at.y >= t.y && at.y <= t.y + t.h,
+      ) ?? null
+    );
+  };
+
   const pointerHandlers = {
     ...handlers,
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      if (tool === "link" && e.button === 0) {
+        const client = { x: e.clientX, y: e.clientY };
+        const from = tileUnder(client);
+        if (from) {
+          e.preventDefault();
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          linkDrag.current = true;
+          dragFilament(from, nearestPort(from, toCanvas(client)), client);
+          return;
+        }
+      }
       const body = e.button === 0 && camera ? grabbed(e.target as Element) : null;
       if (body) {
         // No text selection while a body is dragged.
@@ -409,6 +466,10 @@ export function Canvas({
       };
     },
     onPointerMove: (e: PointerEvent<HTMLElement>) => {
+      if (linkDrag.current && linking) {
+        dragFilament(linking.from, linking.port, { x: e.clientX, y: e.clientY });
+        return;
+      }
       const d = drag.current;
       if (d && camera) {
         if (!d.live && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 3) return;
@@ -423,6 +484,11 @@ export function Canvas({
       if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) cancelLongPress();
     },
     onPointerUp: (e: PointerEvent<HTMLElement>) => {
+      if (linkDrag.current) {
+        linkDrag.current = false;
+        dropFilament({ x: e.clientX, y: e.clientY });
+        return;
+      }
       const d = drag.current;
       if (d) {
         drag.current = null;
@@ -434,6 +500,10 @@ export function Canvas({
       cancelLongPress();
     },
     onPointerCancel: (e: PointerEvent<HTMLElement>) => {
+      if (linkDrag.current) {
+        linkDrag.current = false;
+        setLinking(null);
+      }
       drag.current = null;
       setMoving(null);
       handlers.onPointerCancel(e);
@@ -500,6 +570,10 @@ export function Canvas({
 
   /** The tile under a window point, other than the one a filament starts from. */
   const tileAt = (client: { x: number; y: number }, except: string) => {
+    if (tool !== "link") return tileUnderPointer(client, except);
+    return tileUnder(client, except);
+  };
+  const tileUnderPointer = (client: { x: number; y: number }, except: string) => {
     const id = document.elementFromPoint(client.x, client.y)?.closest<HTMLElement>("[data-tile-id]")
       ?.dataset.tileId;
     return id && id !== except ? (tiles.find((t) => t.id === id) ?? null) : null;
@@ -724,6 +798,7 @@ export function Canvas({
               className="canvas-viewport"
               data-testid="canvas-ground"
               data-tier={tier}
+              data-tool={tool}
               data-searching={searchOpen && !previewId ? "true" : undefined}
               role="region"
               aria-label="Canvas. Drag or use the arrow keys to pan, plus and minus to zoom."
@@ -885,6 +960,7 @@ export function Canvas({
                 }
               />
             )}
+            <Dock tool={tool} onTool={setTool} empty={tiles.length === 0} />
             {tiles.length === 0 && <FirstRun onPick={layStarter} />}
             {notice && (
               <div role="status" className="toast">
