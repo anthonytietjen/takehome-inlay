@@ -10,43 +10,37 @@ This repo is a working prototype: a React client and a TypeScript api that share
 
 ## Assumptions and Scope
 
-The design handoff describes a full product. With a 1 to 3 hour budget, this first version focuses on the core loop and the API boundary.
+The design handoff describes a full product. I built the core loop first (the canvas, the four tile kinds, image generation with its states, and the API boundary), then added the design's interactions one pull request at a time. The [technical spec](specs/tech-spec.md#client) describes each feature in detail.
 
 **Built**
 
-- The design system from the handoff: Geist type scale, the ground ramp and veils, pills by state, and the reference canvas layout
-- A canvas camera that fits the board to the window, pans (drag, touch, scroll, arrow keys) and zooms (pinch, Ctrl/⌘ + scroll, `+` / `-`), with the coordinate readout and the three zoom tiers: Interactive, Read-only and Blueprint
-- Seeded clusters of the four tile kinds (image, thought, mood, deck)
-- A live Deck tile: its dial, sliders and grade re-grade the cluster's images as you move them
-- Simulated image generation: queued, refining with progress, done, or failed with retry
-- Loading (skeleton board), first-run empty, not-found and error states, plus the sync and refining status in the chrome
-- The dock (bottom centre): Select (V) is the usual canvas. Pan (H, or hold Space) drags the view even from a tile. Link drags a filament from anywhere on a tile to another. Map (M) shows Altitude, a minimap of the clusters with refining and failed tiles marked and your view as YOU: press or drag on it to move the view, or pick a cluster's label to fly there. Lasso draws a loop to select the tiles inside it (⇧ adds to the selection; S on a tile, ⇧ click and ⌘A select from the keyboard and mouse too). Selected tiles wear the design's Selected state; a drag or ⇧ arrows move them together and ⌫ deletes them as one undo step. The tools dim until there's a tile to select
-- Off-screen markers: a cluster out of view gets a marker on the screen edge toward it, with its distance ("730px west · 5 tiles"); clicking it flies there
-- Comments: the Comment petal drops a pin and opens a card for the first message; Enter sends, and later messages reply in the thread. The check resolves a thread (with Undo). Pins keep their size at all zoom levels and open from the keyboard. Starting and resolving a thread are on ⌘Z, and threads are kept in the browser. The seeded inlay has the design's thread from Jordan
-- Moving: drag a cluster by its label and it moves as one body, or drag a floating tile by its header; ⇧ + arrow on a focused tile moves its cluster (or the tile, if floating) one grid step. A move that would land on another cluster or tile springs back. Moves are on the ⌘Z stack and kept in the browser
-- Filaments (links between tiles): hovering a tile shows its docking ports; drag from one to another tile to link them, or press L on a focused tile, aim with the arrow keys and press Enter. Linking a linked pair unlinks it. Filaments drift while idle, pulse once on connect, follow deletes and undo, and are kept in the browser. The seeded inlay links its moodboard to the Chamber plate
-- Delete and undo: Delete or Backspace on a focused tile removes it, with an Undo in the toast. ⌘Z undoes the last layout change (laying, extruding, a preset or a delete), and ⇧⌘Z or Ctrl+Y redoes it. Deleting a seeded tile hides it in the browser; Reset scene brings it back
-- ⌘K search: ⌘K, Ctrl+K, `/` or the header pill opens the omnibar. It searches titles, beats, prompts, style chips and cluster names, groups the results as Inlays and Clusters with the match highlighted, and rings a hovered result's tile in place. Choosing one flies the camera there (420ms ease-out) and focuses the tile; a cluster is framed whole
-- Extruding a tile from an edge bead: hovering a tile shows beads on the edges with room. Click a bead for the demo-sized ghost, or press and drag to pull one out: it shows its live size, snaps to 1:1, 4:5, 3:2, 16:9, 2:1 or 9:16 within 12px, and stops one seam short of a neighbour. Then Image, Thought or Mood makes it a tile that joins the cluster at the seam. ⌥ + arrow does the same from the keyboard
-- Starter presets on the empty inlay: Story outline & script, Moodboard & aesthetic deck and Freeform concept board each lay a named starter cluster, frame it, and start generating its first plate. Back to the empty void clears it
-- Laying tiles from the radial menu: right-click bare canvas (⇧↵ from the keyboard, long-press on a phone) and pick Image, Thought, Mood or Deck. The tile lands where you clicked with a New pill, shows at once and rolls back with the error if the api refuses it. Laid tiles survive a reload; Reset scene clears them
-- Keyboard support: Tab through tiles in reading order, arrow keys between tiles or to pan, Enter and Esc in and out of a tile, and `?` for the shortcuts list
+- **Design system:** the handoff's tokens, Geist type scale, ground ramp, pills by state and reference canvas layout
+- **Canvas camera:** fit, pan, zoom and the three zoom tiers (Interactive, Read-only, Blueprint)
+- **Tiles:** image, thought, mood and deck. Moving a Deck's controls re-grades its cluster's images live
+- **Generation:** queued, refining with progress, done, or failed with Retry (simulated)
+- **States:** skeleton loading, a first-run empty inlay with three starter presets, not found and error dialogs
+- **Creating tiles:** the radial menu (right-click), and extruding from an edge bead by click or drag, with ratio snapping
+- **Arranging:** move clusters and floating tiles, link tiles with filaments, delete, and undo or redo (⌘Z, ⇧⌘Z)
+- **Getting around:** ⌘K search that flies the camera to a result, the Altitude minimap (M) and edge markers for clusters out of view
+- **Dock:** Select, Pan, Lasso (select several tiles to move or delete together) and Link
+- **Comments:** pins and threads from the radial menu's Comment petal
+- **Keyboard:** Tab and arrow keys between tiles, and a shortcut for each action (`?` lists them)
 - Responsive from phones to wide monitors, with reduced motion respected
 
 **Try the states**
 
 - First-run empty state, with the three starter presets: https://inlayatietjen.vercel.app/?inlay=first-run
 - Not found: https://inlayatietjen.vercel.app/?inlay=no-such-inlay
-- Generation failure and retry: press **Make it** on **Chamber: plate 02** on the main board
+- Generation failure and retry: press **Make it** on **Chamber: plate 02** in the seeded inlay
 
 **Out of scope for now**
 
 - Dragging a tile into or out of a cluster (the bento snap), and minimising clusters
 - Snap guides while extruding, and filaments that carry a reference (a link changes nothing yet)
+- Upscale, Fork and Edit parameters on image tiles, and the Frame petal
 - Saving deck changes (they're live but local to the session)
-- The dock's sound toggle
-- Multiplayer and permissions (comments are single-user: you write as "You"), and the Frame petal
-- The local undo stack inside a tile (prompt edits, slider moves), and sound
+- The local undo stack inside a tile (prompt edits, slider moves)
+- Multiplayer and permissions (comments are single-user: you write as "You"), and sound
 
 **Assumptions**
 
@@ -262,11 +256,13 @@ For this first version, the counters are kept in memory, so on Vercel each funct
 
 ## Optional Enhancements
 
-Extras from the brief's "Standing Out" list (update as built):
+Extras from the brief's "Standing Out" list:
 
 - **End-to-end type safety:** the client and api share Zod schemas and types from `shared`, checked at compile time and at runtime.
-- **Optimistic updates with rollback:** a laid tile shows immediately and rolls back, with the api's error, if the call fails.
-- **Keyboard-first navigation:** Tab and arrow keys between tiles, ⌘K search with camera flights, ⇧↵ for the radial menu, ⌥ + arrow to extrude, and Esc to back out of menus.
+- **Optimistic updates with rollback:** a laid tile shows at once and rolls back, with the api's error, if the call fails.
+- **Local persistence:** laid tiles, moves, links, deletes and comments are kept in the browser per inlay, so they survive a reload.
+- **Keyboard-first navigation:** Tab and arrow keys between tiles, ⌘K search, ⇧↵ for the radial menu, ⌥ + arrow to extrude, ⇧ + arrow to move, and Esc to back out.
+- **Micro-interactions:** 420ms camera flights, a pulse along a filament when it connects, a 4% overshoot when an extruded tile locks, and a white rim flash when an image finishes.
 
 ## Deployment
 
