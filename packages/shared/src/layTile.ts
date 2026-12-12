@@ -36,16 +36,20 @@ function stamp(now: number, random: () => number) {
   return `${now.toString(36)}${suffix}`;
 }
 
-/** A fresh tile of the requested kind, floating (no cluster), centred on the given point. */
+/**
+ * A fresh tile of the requested kind, centred on the given point. Unless given, it
+ * floats (no cluster) with the kind's default size and title.
+ */
 export function newTile(
-  { kind, x, y }: LayTileRequest,
+  { kind, x, y, ...given }: LayTileRequest,
   now: number = Date.now(),
   random: () => number = Math.random,
 ): Tile {
-  const { title, w, h } = TILE_DEFAULTS[kind];
+  const defaults = TILE_DEFAULTS[kind];
+  const { title = defaults.title, w = defaults.w, h = defaults.h, clusterId = null } = given;
   const base = {
     id: `new-${kind}-${stamp(now, random)}`,
-    clusterId: null,
+    clusterId,
     title,
     status: "resting" as const,
     x: Math.round(x - w / 2),

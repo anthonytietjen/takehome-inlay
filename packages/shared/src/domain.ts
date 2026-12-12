@@ -117,11 +117,18 @@ export const GenerateRequestSchema = z.object({
 });
 export type GenerateRequest = z.infer<typeof GenerateRequestSchema>;
 
-/** Body of POST /api/inlays/:id/tiles: what kind of tile to lay, centred on a canvas point. */
+/**
+ * Body of POST /api/inlays/:id/tiles: what kind of tile to lay, centred on a canvas point.
+ * An extruded tile also brings its size, the cluster it joins and its title.
+ */
 export const LayTileRequestSchema = z.object({
   kind: TileKindSchema,
   x: z.number(),
   y: z.number(),
+  w: z.number().positive().max(4000).optional(),
+  h: z.number().positive().max(4000).optional(),
+  clusterId: IdSchema.nullable().optional(),
+  title: z.string().trim().min(1).max(120).optional(),
 });
 export type LayTileRequest = z.infer<typeof LayTileRequestSchema>;
 

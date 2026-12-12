@@ -22,8 +22,10 @@ import { ClusterGradeContext, type ClusterGrades } from "../hooks/useClusterGrad
 import type { DeckSettings } from "../utils/grade";
 import { tierOf } from "../utils/camera";
 import { boundsOf, relativeTo, type Rect } from "../utils/layout";
+import { ARROW_SIDES, freeSides, ghostFor, type Side } from "../utils/extrude";
 import { ARROW_DIRECTIONS, nextInDirection } from "../utils/spatialNav";
 import { CameraReadout } from "./CameraReadout";
+import { ExtrudeBeads, ExtrudeGhost, ExtrudePicker } from "./Extrude";
 import { FirstRun } from "./FirstRun";
 import { RadialMenu } from "./RadialMenu";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -48,6 +50,15 @@ const LONG_PRESS_MS = 500;
 
 /** Where the radial menu opened: in the window, and the canvas point a tile will centre on. */
 type MenuAt = { x: number; y: number; canvas: { x: number; y: number }; viaKeyboard: boolean };
+
+/** An extrusion in progress: the ghost against the parent's edge, waiting for a kind. */
+type Extrusion = {
+  ghost: Rect;
+  clusterId: string | null;
+  viaKeyboard: boolean;
+  /** The ghost's centre in window coordinates, where the picker sits. */
+  at: { x: number; y: number };
+};
 
 /** Tiles top to bottom, then left to right, so Tab follows the way the board reads. */
 const readingOrder = (tiles: Tile[]) => [...tiles].sort((a, b) => a.y - b.y || a.x - b.x);
@@ -76,6 +87,9 @@ export function Canvas({ detail, laid }: { detail: InlayDetail; laid: LaidTiles 
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [extrusion, setExtrusion] = useState<Extrusion | null>(null);
+  const hoveredTile = tiles.find((t) => t.id === hovered);
   const longPress = useRef<{ timer: number; x: number; y: number } | null>(null);
 
   /** Opens the radial menu at a window point, laying on the canvas point under it. */
@@ -87,6 +101,37 @@ export function Canvas({ detail, laid }: { detail: InlayDetail; laid: LaidTiles 
       y: Math.round((y - box.top - camera.ty) / camera.zoom),
     };
     setMenu({ x, y, canvas, viaKeyboard });
+  };
+
+  /** Lays the ghost against one side of a tile and asks what it becomes. */
+  const extrude = (parent: Tile, side: Side, viaKeyboard: boolean) => {
+    if (!freeSides(parent, tiles).includes(side)) return false;
+    setHovered(null);
+    const ghost = ghostFor(parent, side);
+    setExtrusion({ ghost, clusterId: parent.clusterId, viaKeyboard, at: toWindow(ghost) });
+    return true;
+  };
+
+  const pickExtruded = async (kind: TileKind, title: string) => {
+    if (!extrusion) return;
+    const { ghost, clusterId, viaKeyboard } = extrusion;
+    setExtrusion(null);
+    const tile = await laid.lay(
+      kind,
+      { x: ghost.x + ghost.w / 2, y: ghost.y + ghost.h / 2 },
+      { w: ghost.w, h: ghost.h, clusterId, title },
+    );
+    if (tile && viaKeyboard) requestAnimationFrame(() => focusTile(tile.id));
+  };
+
+  /** A rect on the canvas, in window coordinates. */
+  const toWindow = (r: Rect) => {
+    const box = viewportRef.current?.getBoundingClientRect();
+    if (!camera || !box) return { x: 0, y: 0 };
+    return {
+      x: box.left + camera.tx + (r.x + r.w / 2) * camera.zoom,
+      y: box.top + camera.ty + (r.y + r.h / 2) * camera.zoom,
+    };
   };
 
   const pick = async (kind: TileKind) => {
@@ -213,7 +258,12 @@ export function Canvas({ detail, laid }: { detail: InlayDetail; laid: LaidTiles 
     }
     const direction = ARROW_DIRECTIONS[e.key];
     const from = tiles.find((t) => t.id === tileEl.dataset.tileId);
-    if (direction && from) {
+    if (e.altKey) {
+      // ⌥ + arrow extrudes that way (spec 12). A blocked side does nothing.
+      const side = ARROW_SIDES[e.key];
+      if (!side || !from) return;
+      if (tier === "Interactive") extrude(from, side, true);
+    } else if (direction && from) {
       const next = nextInDirection(tiles, from, direction);
       if (next) focusTile(next.id);
     } else if (e.key === "Enter") {
@@ -252,6 +302,13 @@ export function Canvas({ detail, laid }: { detail: InlayDetail; laid: LaidTiles 
                   : undefined
               }
               onContextMenu={onContextMenu}
+              onPointerOver={(e) => {
+                const el = (e.target as Element).closest<HTMLElement>(
+                  "[data-tile-id], [data-bead-for]",
+                );
+                setHovered(el ? (el.dataset.tileId ?? el.dataset.beadFor ?? null) : null);
+              }}
+              onPointerLeave={() => setHovered(null)}
               {...pointerHandlers}
             >
               <div
@@ -296,6 +353,14 @@ export function Canvas({ detail, laid }: { detail: InlayDetail; laid: LaidTiles 
                 {readingOrder(floating).map((tile) => (
                   <PlacedTile key={tile.id} tile={tile} origin={{ x: 0, y: 0, w: 0, h: 0 }} />
                 ))}
+                {hoveredTile && !extrusion && tier === "Interactive" && (
+                  <ExtrudeBeads
+                    tile={hoveredTile}
+                    sides={freeSides(hoveredTile, tiles)}
+                    onExtrude={(side) => extrude(hoveredTile, side, false)}
+                  />
+                )}
+                {extrusion && <ExtrudeGhost rect={extrusion.ghost} />}
               </div>
             </div>
             {camera && (
@@ -316,6 +381,13 @@ export function Canvas({ detail, laid }: { detail: InlayDetail; laid: LaidTiles 
               <div role="status" className="toast mono-label">
                 {notice}
               </div>
+            )}
+            {extrusion && (
+              <ExtrudePicker
+                at={extrusion.at}
+                onPick={pickExtruded}
+                onClose={() => setExtrusion(null)}
+              />
             )}
             {menu && <RadialMenu at={menu} onPick={pick} onClose={() => setMenu(null)} />}
             {laid.error && (

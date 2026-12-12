@@ -1464,3 +1464,107 @@ a:focus-visible {
     display: none;
   }
 }
+
+/* Extrude beads (spec 02): 8px accent dots at edge midpoints, on a 24px hit area.
+   They wake with a silver glow under the pointer (spec 04 frame 01). */
+.bead {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: crosshair;
+  animation: bead-in 0.12s var(--ease);
+}
+
+.bead > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  transition:
+    transform 0.12s var(--ease),
+    box-shadow 0.12s var(--ease),
+    background 0.12s var(--ease);
+}
+
+.bead:hover > span {
+  background: linear-gradient(180deg, #fff, #8e8e93);
+  box-shadow: 0 0 12px 2px rgba(255, 255, 255, 0.45);
+  transform: scale(1.4);
+}
+
+@keyframes bead-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The ghost (spec 04 frame 02): hairline dashes, a faint accent fill, live size. */
+.extrude-ghost {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: end start;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  outline: 1px dashed var(--veil-2);
+  outline-offset: -1px;
+  background: rgba(145, 132, 217, 0.08);
+  color: var(--ink-2);
+  pointer-events: none;
+}
+
+/* The archetype pills (spec 04 frame 04), centred on the ghost. */
+.extrude-picker {
+  position: fixed;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--s1);
+  box-shadow: 0 24px 64px -24px rgba(0, 0, 0, 0.8);
+  transform: translate(-50%, -50%);
+  animation: picker-in 0.22s var(--ease) 90ms backwards;
+}
+
+.extrude-pill {
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--veil);
+  color: var(--ink);
+  font: 400 14px / 1 var(--font);
+  letter-spacing: -0.02em;
+  cursor: pointer;
+}
+
+.extrude-pill:hover,
+.extrude-pill:focus-visible {
+  background: var(--veil-2);
+}
+
+.extrude-pill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@keyframes picker-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 8px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bead,
+  .extrude-picker {
+    animation: none;
+  }
+}
