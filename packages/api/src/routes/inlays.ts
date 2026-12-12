@@ -1,10 +1,16 @@
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
-import { endpoints, ErrorResponseSchema, newTile, type ErrorResponse } from "@inlay/shared";
+import {
+  endpoints,
+  ErrorResponseSchema,
+  newStarter,
+  newTile,
+  type ErrorResponse,
+} from "@inlay/shared";
 import type { InlayRepository } from "../repos/inlayRepository";
 import type { AppEnv } from "../types";
 import { toOpenApiPath } from "../utils/toOpenApiPath";
 
-const { getInlay, layTile } = endpoints;
+const { getInlay, layStarter, layTile } = endpoints;
 
 const getInlayRoute = createRoute({
   method: "get",
@@ -56,6 +62,33 @@ const layTileRoute = createRoute({
   },
 });
 
+const layStarterRoute = createRoute({
+  method: "post",
+  path: toOpenApiPath(layStarter.path),
+  summary: "Lay a starter cluster",
+  description:
+    "Lays one of the first-run presets (story, moodboard or freeform) as a named cluster of " +
+    "tiles, centred on a canvas point. Like laid tiles, it isn't stored: the client keeps it.",
+  request: {
+    params: layStarter.params,
+    body: { content: { "application/json": { schema: layStarter.body } }, required: true },
+  },
+  responses: {
+    201: {
+      description: "The cluster and its tiles",
+      content: { "application/json": { schema: layStarter.response } },
+    },
+    400: {
+      description: "Invalid inlay id or body",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+    404: {
+      description: "No inlay with that id",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+  },
+});
+
 const notFound = (id: string, requestId: string): ErrorResponse => ({
   error: { code: "NOT_FOUND", message: `No inlay with id "${id}"`, requestId },
 });
@@ -72,5 +105,10 @@ export function inlayRoutes(repo: InlayRepository) {
       const { id } = c.req.valid("param");
       if (!(await repo.getInlayDetail(id))) return c.json(notFound(id, c.get("requestId")), 404);
       return c.json(newTile(c.req.valid("json")), 201);
+    })
+    .openapi(layStarterRoute, async (c) => {
+      const { id } = c.req.valid("param");
+      if (!(await repo.getInlayDetail(id))) return c.json(notFound(id, c.get("requestId")), 404);
+      return c.json(newStarter(c.req.valid("json")), 201);
     });
 }

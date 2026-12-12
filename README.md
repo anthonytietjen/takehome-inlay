@@ -20,19 +20,20 @@ The design handoff describes a full product. With a 1 to 3 hour budget, this fir
 - A live Deck tile: its dial, sliders and grade re-grade the cluster's images as you move them
 - Simulated image generation: queued, refining with progress, done, or failed with retry
 - Loading (skeleton board), first-run empty, not-found and error states, plus the sync and refining status in the chrome
+- Starter presets on the empty inlay: Story outline & script, Moodboard & aesthetic deck and Freeform concept board each lay a named starter cluster, frame it, and start generating its first plate. Back to the empty void clears it
 - Laying tiles from the radial menu: right-click bare canvas (⇧↵ from the keyboard, long-press on a phone) and pick Image, Thought, Mood or Deck. The tile lands where you clicked with a New pill, shows at once and rolls back with the error if the api refuses it. Laid tiles survive a reload; Reset scene clears them
 - Keyboard support: Tab through tiles in reading order, arrow keys between tiles or to pan, Enter and Esc in and out of a tile, and `?` for the shortcuts list
 - Responsive from phones to wide monitors, with reduced motion respected
 
 **Try the states**
 
-- First-run empty state: https://inlayatietjen.vercel.app/?inlay=first-run
+- First-run empty state, with the three starter presets: https://inlayatietjen.vercel.app/?inlay=first-run
 - Not found: https://inlayatietjen.vercel.app/?inlay=no-such-inlay
 - Generation failure and retry: press **Make it** on **Chamber: plate 02** on the main board
 
 **Out of scope for now**
 
-- Starter presets and ⌘K search
+- ⌘K search
 - Moving tiles and dragging clusters
 - Drag-to-extrude with ratio snapping, and filaments (links between tiles)
 - Saving deck changes (they're live but local to the session)

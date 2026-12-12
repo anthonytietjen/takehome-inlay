@@ -28,7 +28,7 @@ test.describe("ui states", () => {
       .getByRole("heading", { name: "Lay your first inlay" })
       .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(size).toBeGreaterThanOrEqual(40);
-    await expect(page.getByText(/Drop an image, a thought or a prompt/)).toBeVisible();
+    await expect(page.getByText(/Right-click anywhere on the canvas/)).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Untitled inlay");
     await expect(page.getByTestId("canvas-ground")).toBeVisible();
   });
@@ -37,7 +37,7 @@ test.describe("ui states", () => {
     await page.goto("/?inlay=no-such-inlay");
     const alert = page.getByRole("alert");
     await expect(alert.getByRole("heading", { name: "Inlay not found" })).toBeVisible();
-    await expect(alert.getByRole("link", { name: "Open the Descent board" })).toHaveAttribute(
+    await expect(alert.getByRole("link", { name: "Open the Descent inlay" })).toHaveAttribute(
       "href",
       "/",
     );

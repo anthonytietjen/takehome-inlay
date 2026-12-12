@@ -124,3 +124,22 @@ export const LayTileRequestSchema = z.object({
   y: z.number(),
 });
 export type LayTileRequest = z.infer<typeof LayTileRequestSchema>;
+
+/** The three first-run presets (spec 07). */
+export const StarterSchema = z.enum(["story", "moodboard", "freeform"]);
+export type Starter = z.infer<typeof StarterSchema>;
+
+/** Body of POST /api/inlays/:id/starters: which preset, centred on a canvas point. */
+export const LayStarterRequestSchema = z.object({
+  starter: StarterSchema,
+  x: z.number(),
+  y: z.number(),
+});
+export type LayStarterRequest = z.infer<typeof LayStarterRequestSchema>;
+
+/** A starter cluster and its tiles. */
+export const LaidStarterSchema = z.object({
+  clusters: z.array(ClusterSchema),
+  tiles: z.array(TileSchema),
+});
+export type LaidStarter = z.infer<typeof LaidStarterSchema>;

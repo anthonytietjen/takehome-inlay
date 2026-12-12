@@ -39,7 +39,7 @@ export function InlayView({ inlayId }: { inlayId: string }) {
                   There's no inlay called “{inlayId}”. It may have been moved, or the link is wrong.
                 </p>
                 <a className="button" href="/">
-                  Open the Descent board
+                  Open the Descent inlay
                 </a>
               </>
             ) : (
@@ -65,33 +65,18 @@ export function InlayView({ inlayId }: { inlayId: string }) {
     );
   }
 
-  const { inlay: meta, tiles } = inlay.data;
+  const { inlay: meta } = inlay.data;
   return (
     <>
       <AppChrome inlayName={meta.name} />
       <main>
-        {tiles.length === 0 ? <EmptyInlay /> : <Canvas detail={inlay.data} laid={laid} />}
+        <Canvas detail={inlay.data} laid={laid} />
       </main>
     </>
   );
 }
 
-/** First run (spec 07): the empty canvas with Display type in the centre. */
-function EmptyInlay() {
-  return (
-    <div className="ground state-ground" data-testid="canvas-ground">
-      <div className="empty">
-        <h2 className="display">Lay your first inlay</h2>
-        <p className="caption muted">
-          Drop an image, a thought or a prompt to start a cluster. Laying tiles arrives in a later
-          build; for now, open the <a href="/">Descent board</a>.
-        </p>
-      </div>
-    </div>
-  );
-}
-
-/** The board's shape in frosted placeholders (spec 09 Queued), while the inlay loads. */
+/** The inlay's shape in frosted placeholders (spec 09 Queued), while the inlay loads. */
 function SkeletonCanvas() {
   const tiles = [
     { left: 0, top: 0, width: 26, height: 64 },
