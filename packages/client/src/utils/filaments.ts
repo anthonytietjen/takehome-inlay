@@ -43,6 +43,16 @@ export function anchorsFor(from: Rect, to: Rect): { a: Port; b: Port } {
   return { a: best!.a, b: best!.b };
 }
 
+/** How far a pad's centre sits inside the rim: it's 14 deep, 10 of them inside the tile. */
+const SEAT_DEPTH = 3;
+
+/** Where a filament ends in a port: the middle of its pad, just inside the rim. */
+export const seatOf = (port: Port): Port => ({
+  ...port,
+  x: port.x - NORMALS[port.side].x * SEAT_DEPTH,
+  y: port.y - NORMALS[port.side].y * SEAT_DEPTH,
+});
+
 /** The port of a tile nearest a point, where a dragged filament starts. */
 export function nearestPort(rect: Rect, to: { x: number; y: number }): Port {
   return portsOf(rect).reduce((best, p) =>

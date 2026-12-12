@@ -1854,14 +1854,12 @@ a:focus-visible {
 
 .port-glow {
   fill: var(--accent);
-  opacity: 0.25;
-  filter: blur(6px);
+  opacity: 0.3;
+  filter: blur(8px);
 }
 
-.port-pad {
-  fill: #3f424d;
-  stroke: var(--ink-2);
-  stroke-width: 0.8;
+.port-core {
+  fill: var(--ink);
 }
 
 @keyframes filament-flow {
@@ -1877,35 +1875,69 @@ a:focus-visible {
   }
 }
 
-/* Docking ports: dormant recesses milled into the rim (14 × 34, inner shadow, no
-   light), lit with liquid silver and a 22px bloom under the pointer. */
+/* Docking ports (spec 05). Dormant: a 14 × 34 recess milled into the rim, 10px of
+   it inside the tile, dark at its edges and grey through the middle, with an inner
+   shadow and no light. Lit on approach (within 64px): the pad fills with accent,
+   shows its ink core and throws a 22px bloom. */
 .port {
   position: absolute;
   z-index: 3;
   width: 14px;
   height: 34px;
-  margin: -17px 0 0 -7px;
-  border-radius: 7px;
-  background: var(--obs);
+  margin: -17px 0 0 -10px;
+  border-radius: var(--r-sm);
+  background: linear-gradient(90deg, var(--obs), #3f424d 55%, var(--obs));
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
   cursor: crosshair;
   touch-action: none;
   animation: bead-in 0.12s var(--ease);
-  transition:
-    background 0.12s var(--ease),
-    box-shadow 0.12s var(--ease);
+  transition: box-shadow 0.12s var(--ease);
+}
+
+.port-west {
+  margin-left: -4px;
 }
 
 .port-north,
 .port-south {
   width: 34px;
   height: 14px;
-  margin: -7px 0 0 -17px;
+  margin: -4px 0 0 -17px;
+  background: linear-gradient(180deg, var(--obs), #3f424d 55%, var(--obs));
 }
 
-.port:hover {
-  background: linear-gradient(180deg, #fff, #8e8e93);
-  box-shadow: 0 0 22px 4px rgba(255, 255, 255, 0.35);
+.port-south {
+  margin-top: -10px;
+}
+
+.port[data-lit] {
+  background: linear-gradient(90deg, var(--obs), var(--accent) 55%, var(--obs));
+  box-shadow: 0 0 22px rgba(145, 132, 217, 0.55);
+}
+
+.port-north[data-lit],
+.port-south[data-lit] {
+  background: linear-gradient(180deg, var(--obs), var(--accent) 55%, var(--obs));
+}
+
+/* The ink core of a lit pad: 4 × 18, along its length. */
+.port[data-lit]::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 8px;
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+.port-north[data-lit]::after,
+.port-south[data-lit]::after {
+  left: 8px;
+  top: 5px;
+  width: 18px;
+  height: 4px;
 }
 
 .tile[data-link-target] {
