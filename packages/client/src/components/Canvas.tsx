@@ -17,7 +17,12 @@ import {
 } from "react";
 import { CanvasTierContext } from "../hooks/useCanvasTier";
 import { useCamera } from "../hooks/useCamera";
-import { AutostartContext, LaidTileIdsContext, type LaidTiles } from "../hooks/useLaidTiles";
+import {
+  AutostartContext,
+  LaidTileIdsContext,
+  type Change,
+  type LaidTiles,
+} from "../hooks/useLaidTiles";
 import { ClusterGradeContext, type ClusterGrades } from "../hooks/useClusterGrade";
 import type { DeckSettings } from "../utils/grade";
 import { tierOf } from "../utils/camera";
@@ -32,7 +37,7 @@ import {
   roomToward,
   type Side,
 } from "../utils/extrude";
-import { ARROW_DIRECTIONS, nextInDirection } from "../utils/spatialNav";
+import { ARROW_DIRECTIONS, nextInDirection, type Direction } from "../utils/spatialNav";
 import { CameraReadout } from "./CameraReadout";
 import { ExtrudeBeads, ExtrudeGhost, ExtrudePicker } from "./Extrude";
 import { FirstRun } from "./FirstRun";
@@ -78,6 +83,10 @@ type Extrusion = {
 /** A dragged ghost snaps to a ratio within this many screen pixels (spec 04 frame 03). */
 const SNAP_PX = 12;
 
+/** A short description of a laid change, for undo and redo notices. */
+const describe = (change: Extract<Change, { kind: "add" }>) =>
+  change.clusters[0]?.name ?? change.tiles.map((t) => t.title).join(", ");
+
 /** Tiles top to bottom, then left to right, so Tab follows the way the board reads. */
 const readingOrder = (tiles: Tile[]) => [...tiles].sort((a, b) => a.y - b.y || a.x - b.x);
 
@@ -98,7 +107,10 @@ export function Canvas({
   searchOpen?: boolean;
   onSearchOpenChange?: (open: boolean) => void;
 }) {
-  const tiles = useMemo(() => [...detail.tiles, ...laid.tiles], [detail.tiles, laid.tiles]);
+  const tiles = useMemo(
+    () => [...detail.tiles.filter((t) => !laid.removed.has(t.id)), ...laid.tiles],
+    [detail.tiles, laid.removed, laid.tiles],
+  );
   const clusters = useMemo(
     () => [...detail.clusters, ...laid.clusters],
     [detail.clusters, laid.clusters],
@@ -116,7 +128,7 @@ export function Canvas({
   const tier = camera ? tierOf(camera.zoom) : "Interactive";
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [menu, setMenu] = useState<MenuAt | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; undo?: boolean } | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [extrusion, setExtrusion] = useState<Extrusion | null>(null);
   const hoveredTile = tiles.find((t) => t.id === hovered);
@@ -200,7 +212,7 @@ export function Canvas({
       { x: ghost.x + ghost.w / 2, y: ghost.y + ghost.h / 2 },
       { w: ghost.w, h: ghost.h, clusterId, title },
     );
-    if (tile && clusterId) setNotice("Joined: one cluster");
+    if (tile && clusterId) setNotice({ text: "Joined: one cluster" });
     if (tile && viaKeyboard) requestAnimationFrame(() => focusTile(tile.id));
   };
 
@@ -225,7 +237,7 @@ export function Canvas({
   // A notice such as "Laid: Story outline & script" shows for a few seconds.
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 4000);
+    const timer = window.setTimeout(() => setNotice(null), notice.undo ? 6000 : 4000);
     return () => window.clearTimeout(timer);
   }, [notice]);
 
@@ -239,7 +251,7 @@ export function Canvas({
     };
     const confirmed = await laid.layStarter(starter, at);
     if (!confirmed) return;
-    setNotice(`Laid: ${STARTER_NAMES[starter]}`);
+    setNotice({ text: `Laid: ${STARTER_NAMES[starter]}` });
     // Once the new scene has rendered: fit it, and carry on from its first tile.
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -291,31 +303,6 @@ export function Canvas({
     },
   };
 
-  // Keys that work wherever focus is: ? for the shortcuts, and canvas keys
-  // when nothing has focus yet (so arrows pan right after the page loads).
-  useEffect(() => {
-    const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey) return;
-      const typing = (e.target as Element | null)?.closest?.("input, textarea, select");
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        // ⌘K or Ctrl+K toggles the omnibar, wherever focus is (spec 06).
-        onSearchOpenChange(!searchOpen);
-        e.preventDefault();
-      } else if (e.key === "/" && !e.shiftKey && !typing) {
-        onSearchOpenChange(true);
-        e.preventDefault();
-      } else if (e.key === "?" || (e.key === "/" && e.shiftKey)) {
-        setShortcutsOpen(true);
-        e.preventDefault();
-      } else if (document.activeElement === document.body && handleKey(e)) {
-        viewportRef.current?.focus({ preventScroll: true });
-        e.preventDefault();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleKey, onSearchOpenChange, searchOpen]);
-
   // Hovering a search result rings its tile in place (spec 06, "match previewed in place").
   useEffect(() => {
     if (!previewId) return;
@@ -325,6 +312,36 @@ export function Canvas({
     el?.setAttribute("data-previewed", "true");
     return () => el?.removeAttribute("data-previewed");
   }, [previewId]);
+
+  /** Deletes a tile, offers Undo, and moves focus to a neighbour (or the canvas). */
+  const deleteTile = (tile: Tile) => {
+    const next = (["right", "down", "left", "up"] as Direction[])
+      .map((d) => nextInDirection(tiles, tile, d))
+      .find(Boolean);
+    laid.remove(tile);
+    setNotice({ text: `Deleted ${tile.title}`, undo: true });
+    if (next) requestAnimationFrame(() => focusTile(next.id));
+    else viewportRef.current?.focus({ preventScroll: true });
+  };
+
+  /** Undo and redo say what they did; a tile that comes back gets focus. */
+  const undo = () => {
+    const change = laid.undo();
+    if (!change) return;
+    setNotice({
+      text:
+        change.kind === "remove" ? `Restored ${change.tile.title}` : `Undid: ${describe(change)}`,
+    });
+    if (change.kind === "remove") requestAnimationFrame(() => focusTile(change.tile.id));
+  };
+  const redo = () => {
+    const change = laid.redo();
+    if (!change) return;
+    setNotice({
+      text:
+        change.kind === "remove" ? `Deleted ${change.tile.title}` : `Redid: ${describe(change)}`,
+    });
+  };
 
   /** Teleport (spec 06): fly to a tile and focus it, or frame a whole cluster. */
   const chooseResult = (choice: SearchChoice) => {
@@ -348,6 +365,39 @@ export function Canvas({
 
   // Canvas focused: camera keys. Tile focused: arrows move between tiles, Enter goes
   // in, Esc goes out. Inside a tile: Esc returns to the tile; other keys are the control's.
+  // Keys that work wherever focus is: ? for the shortcuts, and canvas keys
+  // when nothing has focus yet (so arrows pan right after the page loads).
+  useEffect(() => {
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey) return;
+      const typing = (e.target as Element | null)?.closest?.("input, textarea, select");
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        // ⌘K or Ctrl+K toggles the omnibar, wherever focus is (spec 06).
+        onSearchOpenChange(!searchOpen);
+        e.preventDefault();
+      } else if ((e.metaKey || e.ctrlKey) && !typing && e.key.toLowerCase() === "z") {
+        // The spatial undo stack (spec 12): ⌘Z, and ⇧⌘Z to redo.
+        if (e.shiftKey) redo();
+        else undo();
+        e.preventDefault();
+      } else if (e.ctrlKey && !typing && e.key.toLowerCase() === "y") {
+        redo();
+        e.preventDefault();
+      } else if (e.key === "/" && !e.shiftKey && !typing) {
+        onSearchOpenChange(true);
+        e.preventDefault();
+      } else if (e.key === "?" || (e.key === "/" && e.shiftKey)) {
+        setShortcutsOpen(true);
+        e.preventDefault();
+      } else if (document.activeElement === document.body && handleKey(e)) {
+        viewportRef.current?.focus({ preventScroll: true });
+        e.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     const target = e.target as HTMLElement;
     if (target === e.currentTarget) {
@@ -379,6 +429,8 @@ export function Canvas({
     } else if (direction && from) {
       const next = nextInDirection(tiles, from, direction);
       if (next) focusTile(next.id);
+    } else if ((e.key === "Delete" || e.key === "Backspace") && from) {
+      if (tier === "Interactive") deleteTile(from);
     } else if (e.key === "Enter") {
       const first = [...tileEl.querySelectorAll<HTMLElement>(FOCUSABLE)].find(
         (el) => !el.closest("[inert]"),
@@ -492,7 +544,7 @@ export function Canvas({
                 onCycleZoom={cycleZoom}
                 onReset={fit}
                 onShowShortcuts={() => setShortcutsOpen(true)}
-                onResetScene={laid.tiles.length > 0 ? laid.reset : undefined}
+                onResetScene={laid.edited ? laid.reset : undefined}
                 resetSceneLabel={
                   detail.tiles.length === 0 ? "Back to the empty void" : "Reset scene"
                 }
@@ -500,8 +552,13 @@ export function Canvas({
             )}
             {tiles.length === 0 && <FirstRun onPick={layStarter} />}
             {notice && (
-              <div role="status" className="toast mono-label">
-                {notice}
+              <div role="status" className="toast">
+                <span className="mono-label">{notice.text}</span>
+                {notice.undo && (
+                  <button type="button" className="readout-button mono-label" onClick={undo}>
+                    Undo <kbd className="kbd">⌘Z</kbd>
+                  </button>
+                )}
               </div>
             )}
             {extrusion?.phase === "choosing" && (
