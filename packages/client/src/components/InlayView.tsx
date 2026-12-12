@@ -1,4 +1,5 @@
 import { useInlay } from "../hooks/useInlay";
+import { useLaidTiles } from "../hooks/useLaidTiles";
 import { ApiError } from "../utils/apiClient";
 import { AppChrome } from "./AppChrome";
 import { Canvas } from "./Canvas";
@@ -6,6 +7,7 @@ import { Canvas } from "./Canvas";
 /** Loads an inlay and shows its loading, error, empty or loaded state. */
 export function InlayView({ inlayId }: { inlayId: string }) {
   const inlay = useInlay(inlayId);
+  const laid = useLaidTiles(inlayId);
 
   if (inlay.isPending) {
     return (
@@ -67,7 +69,9 @@ export function InlayView({ inlayId }: { inlayId: string }) {
   return (
     <>
       <AppChrome inlayName={meta.name} />
-      <main>{tiles.length === 0 ? <EmptyInlay /> : <Canvas detail={inlay.data} />}</main>
+      <main>
+        {tiles.length === 0 ? <EmptyInlay /> : <Canvas detail={inlay.data} laid={laid} />}
+      </main>
     </>
   );
 }

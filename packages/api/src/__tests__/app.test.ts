@@ -1,4 +1,9 @@
-import { ErrorResponseSchema, HealthResponseSchema, InlayDetailSchema } from "@inlay/shared";
+import {
+  ErrorResponseSchema,
+  HealthResponseSchema,
+  InlayDetailSchema,
+  TileSchema,
+} from "@inlay/shared";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../app";
 import { InMemoryInlayRepository } from "../repos/inlayRepository";
@@ -89,6 +94,34 @@ describe("GET /api/inlays/:id", () => {
     const empty = createApp({ inlayRepo: new InMemoryInlayRepository([]) });
     const res = await empty.request("/api/inlays/descent");
     expect(res.status).toBe(404);
+  });
+});
+
+describe("POST /api/inlays/:id/tiles", () => {
+  const lay = (inlayId: string, body: unknown) =>
+    app.request(`/api/inlays/${inlayId}/tiles`, {
+      method: "POST",
+      body: JSON.stringify(body),
+      headers: { "content-type": "application/json" },
+    });
+
+  it("returns the laid tile, centred on the point", async () => {
+    const res = await lay("descent", { kind: "deck", x: 400, y: 100 });
+    expect(res.status).toBe(201);
+    const tile = TileSchema.parse(await res.json());
+    expect(tile).toMatchObject({ kind: "deck", title: "Untitled deck", clusterId: null });
+    expect(tile.x + tile.w / 2).toBe(400);
+  });
+
+  it("returns 400 for an unknown kind or a missing point", async () => {
+    expect((await lay("descent", { kind: "comment", x: 0, y: 0 })).status).toBe(400);
+    expect((await lay("descent", { kind: "image" })).status).toBe(400);
+  });
+
+  it("returns 404 for an unknown inlay", async () => {
+    const res = await lay("nope", { kind: "image", x: 0, y: 0 });
+    expect(res.status).toBe(404);
+    expect(ErrorResponseSchema.parse(await res.json()).error.code).toBe("NOT_FOUND");
   });
 });
 

@@ -1,3 +1,5 @@
+import { useIsLaid } from "../hooks/useLaidTiles";
+
 /**
  * The status in a tile header. At rest it is a plain mono label in ink-2;
  * states that need attention become a pill on --veil, with the hue on the text only
@@ -19,4 +21,9 @@ export function TileStatus({
       {label}
     </span>
   );
+}
+
+/** The New pill on a tile laid from the radial menu (spec 03). */
+export function NewPill({ tileId }: { tileId: string }) {
+  return useIsLaid(tileId) ? <span className="tag tag-accent">New</span> : null;
 }

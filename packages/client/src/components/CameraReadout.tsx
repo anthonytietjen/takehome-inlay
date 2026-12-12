@@ -3,7 +3,8 @@ import { centreOf, tierOf, type Camera } from "../utils/camera";
 
 /**
  * The bottom readout (spec 03): where the camera is, in canvas coordinates, and the
- * zoom tier. The zoom button cycles the spec's presets; Reset view fits the scene.
+ * zoom tier. The zoom button cycles the spec's presets; Reset view fits the scene;
+ * Reset scene clears the tiles laid on it.
  */
 export function CameraReadout({
   camera,
@@ -11,12 +12,15 @@ export function CameraReadout({
   onCycleZoom,
   onReset,
   onShowShortcuts,
+  onResetScene,
 }: {
   camera: Camera;
   viewport: RefObject<HTMLElement | null>;
   onCycleZoom: () => void;
   onReset: () => void;
   onShowShortcuts: () => void;
+  /** Clears the tiles laid on the canvas. Shown only when there are some. */
+  onResetScene?: () => void;
 }) {
   const el = viewport.current;
   const { x, y } = centreOf(camera, {
@@ -40,6 +44,11 @@ export function CameraReadout({
         >
           Keys <kbd className="kbd">?</kbd>
         </button>
+        {onResetScene && (
+          <button type="button" className="readout-button mono-label" onClick={onResetScene}>
+            Reset scene
+          </button>
+        )}
       </div>
       <div className="readout readout-right mono-data" data-testid="camera-readout">
         <span className="readout-coords" data-testid="coords">

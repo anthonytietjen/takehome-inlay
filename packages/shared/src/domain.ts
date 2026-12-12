@@ -116,3 +116,11 @@ export const GenerateRequestSchema = z.object({
   retryOf: IdSchema.optional(),
 });
 export type GenerateRequest = z.infer<typeof GenerateRequestSchema>;
+
+/** Body of POST /api/inlays/:id/tiles: what kind of tile to lay, centred on a canvas point. */
+export const LayTileRequestSchema = z.object({
+  kind: TileKindSchema,
+  x: z.number(),
+  y: z.number(),
+});
+export type LayTileRequest = z.infer<typeof LayTileRequestSchema>;

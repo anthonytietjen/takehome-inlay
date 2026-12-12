@@ -6,6 +6,7 @@ const SHORTCUTS: [keys: string[], action: string][] = [
   [["Enter"], "Go into a tile's controls"],
   [["Esc"], "Back out to the tile, then the canvas"],
   [["← → ↑ ↓"], "On the canvas: pan (hold ⇧ for bigger steps)"],
+  [["⇧ Enter", "Right-click"], "On the canvas: lay a tile (long-press on a phone)"],
   [["+", "-"], "Zoom in and out"],
   [["⇧ 1"], "Fit the whole board"],
   [["⌘ 0"], "Zoom to 100%"],

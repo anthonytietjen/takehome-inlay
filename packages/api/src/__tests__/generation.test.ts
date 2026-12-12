@@ -84,6 +84,14 @@ describe("POST /api/tiles/:id/generate", () => {
     expect(ErrorResponseSchema.parse(await res.json()).error.code).toBe("NOT_AN_IMAGE_TILE");
   });
 
+  it("generates a laid image tile, which isn't stored, from its id", async () => {
+    const { generate } = setup();
+    expect((await generate("new-image-abc123")).status).toBe(202);
+    const res = await generate("new-thought-abc123");
+    expect(res.status).toBe(400);
+    expect(ErrorResponseSchema.parse(await res.json()).error.code).toBe("NOT_AN_IMAGE_TILE");
+  });
+
   it("returns 404 for an unknown tile or job", async () => {
     const { app, generate } = setup();
     expect((await generate("nope")).status).toBe(404);

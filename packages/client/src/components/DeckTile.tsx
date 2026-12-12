@@ -4,7 +4,7 @@ import { useControlsFrozen } from "../hooks/useCanvasTier";
 import { useClusterGrade } from "../hooks/useClusterGrade";
 import { clampUnit, type DeckSettings } from "../utils/grade";
 import { STATUS_LABELS } from "../utils/tileLabels";
-import { TileStatus } from "./TileStatus";
+import { NewPill, TileStatus } from "./TileStatus";
 
 type DeckTileData = Extract<Tile, { kind: "deck" }>;
 
@@ -40,6 +40,7 @@ export function DeckTile({ tile, style }: { tile: DeckTileData; style?: CSSPrope
     >
       <header className="tile-head">
         <h3 className="tile-title">{tile.title}</h3>
+        <NewPill tileId={tile.id} />
         <TileStatus label={STATUS_LABELS[tile.status]} />
       </header>
       <div className="deck" inert={frozen}>

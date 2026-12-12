@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { KIND_LABELS, STATUS_LABELS } from "../utils/tileLabels";
 import { DeckTile } from "./DeckTile";
 import { ImageTile } from "./ImageTile";
-import { TileStatus } from "./TileStatus";
+import { NewPill, TileStatus } from "./TileStatus";
 
 /** One tile, drawn at its position. The body depends on the tile's kind. */
 export function TileCard({ tile, style }: { tile: Tile; style?: CSSProperties }) {
@@ -23,6 +23,7 @@ export function TileCard({ tile, style }: { tile: Tile; style?: CSSProperties })
     >
       <header className="tile-head">
         <h3 className="tile-title">{tile.title}</h3>
+        <NewPill tileId={tile.id} />
         {tile.kind === "mood" ? (
           <TileStatus label={tile.content.label} tone="ink" />
         ) : (
