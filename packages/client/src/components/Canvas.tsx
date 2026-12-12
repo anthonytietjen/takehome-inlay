@@ -2,6 +2,7 @@ import {
   STARTER_NAMES,
   type InlayDetail,
   type Starter,
+  type Cluster,
   type Comment,
   type Link,
   type Tile,
@@ -51,6 +52,9 @@ import { Omnibar, type SearchChoice } from "./Omnibar";
 import { RadialMenu, type PetalPick } from "./RadialMenu";
 import { CommentCard, CommentPin, ME } from "./Comments";
 import { Dock, type Tool } from "./Dock";
+import { Radar } from "./Radar";
+import { useJobStates } from "../hooks/useJobStates";
+import { viewOf } from "../utils/radar";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { TileCard } from "./TileCard";
 
@@ -171,7 +175,10 @@ export function Canvas({
   const floating = tiles.filter((t) => t.clusterId === null);
   const grades = useDeckGrades(tiles);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const { camera, fit, flyTo, cycleZoom, handlers, handleKey } = useCamera(viewportRef, scene);
+  const { camera, fit, flyTo, centreOn, viewport, cycleZoom, handlers, handleKey } = useCamera(
+    viewportRef,
+    scene,
+  );
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [linking, setLinking] = useState<
     (FilamentDraft & { from: Tile; target: Tile | null; viaKeyboard: boolean }) | null
@@ -180,6 +187,19 @@ export function Canvas({
   // The dock's tool, and Pan held on for as long as Space is down.
   const [chosenTool, setTool] = useState<Tool>("select");
   const [spaceHeld, setSpaceHeld] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const jobs = useJobStates();
+  const markers = useMemo(() => {
+    const m = new Map<string, "refining" | "failed">();
+    for (const t of tiles) {
+      const live = jobs.get(t.id);
+      if (live === "queued" || live === "refining") m.set(t.id, "refining");
+      else if (live === "failed") m.set(t.id, "failed");
+      else if (!live && (t.status === "queued" || t.status === "refining")) m.set(t.id, "refining");
+      else if (!live && t.status === "needs_you") m.set(t.id, "failed");
+    }
+    return m;
+  }, [tiles, jobs]);
   const tool: Tool = spaceHeld ? "pan" : chosenTool;
   const linkDrag = useRef(false);
   const empty = tiles.length === 0;
@@ -197,6 +217,7 @@ export function Canvas({
         setSpaceHeld(true);
       } else if (!e.repeat && (e.key === "v" || e.key === "V")) setTool("select");
       else if (!e.repeat && (e.key === "h" || e.key === "H")) setTool("pan");
+      else if (!e.repeat && (e.key === "m" || e.key === "M")) setMapOpen((open) => !open);
     };
     const onUp = (e: globalThis.KeyboardEvent) => {
       if (e.key === " ") setSpaceHeld(false);
@@ -662,11 +683,16 @@ export function Canvas({
       // Focus once landed: focusing first would pan to it and cut the flight short.
       flyTo(choice.tile, () => focusTile(choice.tile.id));
     } else {
-      const members = tiles.filter((t) => t.clusterId === choice.cluster.id);
-      const bed = boundsOf(members, CLUSTER_PADDING);
-      flyTo({ ...bed, y: bed.y - LABEL_OFFSET, h: bed.h + LABEL_OFFSET });
+      flyToCluster(choice.cluster);
       viewportRef.current?.focus({ preventScroll: true });
     }
+  };
+
+  /** Frames a whole cluster, its label included. */
+  const flyToCluster = (cluster: Cluster) => {
+    const members = tiles.filter((t) => t.clusterId === cluster.id);
+    const bed = boundsOf(members, CLUSTER_PADDING);
+    flyTo({ ...bed, y: bed.y - LABEL_OFFSET, h: bed.h + LABEL_OFFSET });
   };
 
   const focusTile = (id: string) =>
@@ -960,7 +986,24 @@ export function Canvas({
                 }
               />
             )}
-            <Dock tool={tool} onTool={setTool} empty={tiles.length === 0} />
+            <Dock
+              tool={tool}
+              onTool={setTool}
+              mapOpen={mapOpen}
+              onMap={() => setMapOpen((open) => !open)}
+              empty={empty}
+            />
+            {mapOpen && !empty && camera && (
+              <Radar
+                tiles={tiles}
+                clusters={clusters}
+                scene={scene}
+                view={viewOf(camera, viewport)}
+                markers={markers}
+                onCentre={centreOn}
+                onCluster={flyToCluster}
+              />
+            )}
             {tiles.length === 0 && <FirstRun onPick={layStarter} />}
             {notice && (
               <div role="status" className="toast">

@@ -7,7 +7,15 @@ import {
   type PointerEvent,
   type RefObject,
 } from "react";
-import { fitCamera, nextPreset, panBy, zoomAt, type Camera, type Insets } from "../utils/camera";
+import {
+  fitCamera,
+  nextPreset,
+  panBy,
+  zoomAt,
+  type Camera,
+  type Insets,
+  type Size,
+} from "../utils/camera";
 import type { Rect } from "../utils/layout";
 
 /** Room kept clear for the chrome above and the readout below when fitting. */
@@ -78,35 +86,61 @@ export function useCamera(viewportRef: RefObject<HTMLElement | null>, scene: Rec
   }, []);
 
   /**
-   * Flies the camera to frame a rect (at most 100%), in one continuous 420ms ease-out
-   * move (spec 06), then calls `onLand`. With reduced motion it lands at once.
+   * Flies the camera to `to` in one continuous 420ms ease-out move (spec 06), then calls
+   * `onLand`. With reduced motion it lands at once.
    */
+  const flyToCamera = useCallback((to: Camera, onLand?: () => void) => {
+    const from = cameraRef.current;
+    moved.current = true;
+    land();
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (!from || still) {
+      setCamera(to);
+      onLand?.();
+      return;
+    }
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = easeOut(Math.min(1, (now - start) / FLIGHT_MS));
+      setCamera({
+        zoom: from.zoom + (to.zoom - from.zoom) * t,
+        tx: from.tx + (to.tx - from.tx) * t,
+        ty: from.ty + (to.ty - from.ty) * t,
+      });
+      flight.current = t < 1 ? requestAnimationFrame(step) : null;
+      if (t >= 1) onLand?.();
+    };
+    flight.current = requestAnimationFrame(step);
+  }, []);
+
+  /** Flies the camera to frame a rect (at most 100%). */
   const flyTo = useCallback(
-    (rect: Rect, onLand?: () => void) => {
+    (rect: Rect, onLand?: () => void) =>
+      flyToCamera(fitCamera(rect, viewportSize(), FIT_INSETS), onLand),
+    [flyToCamera, viewportSize],
+  );
+
+  /**
+   * Centres the view on a canvas point at the current zoom: a flight, or at once while
+   * the radar's view box is dragged.
+   */
+  const centreOn = useCallback(
+    (point: { x: number; y: number }, instant = false) => {
       const from = cameraRef.current;
-      const to = fitCamera(rect, viewportSize(), FIT_INSETS);
-      moved.current = true;
-      land();
-      const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      if (!from || still) {
-        setCamera(to);
-        onLand?.();
-        return;
-      }
-      const start = performance.now();
-      const step = (now: number) => {
-        const t = easeOut(Math.min(1, (now - start) / FLIGHT_MS));
-        setCamera({
-          zoom: from.zoom + (to.zoom - from.zoom) * t,
-          tx: from.tx + (to.tx - from.tx) * t,
-          ty: from.ty + (to.ty - from.ty) * t,
-        });
-        flight.current = t < 1 ? requestAnimationFrame(step) : null;
-        if (t >= 1) onLand?.();
+      if (!from) return;
+      const { width, height } = viewportSize();
+      const to = {
+        zoom: from.zoom,
+        tx: width / 2 - point.x * from.zoom,
+        ty: height / 2 - point.y * from.zoom,
       };
-      flight.current = requestAnimationFrame(step);
+      if (instant) {
+        moved.current = true;
+        land();
+        setCamera(to);
+      } else flyToCamera(to);
     },
-    [viewportSize],
+    [flyToCamera, viewportSize],
   );
   useEffect(() => land, []);
 
@@ -125,14 +159,20 @@ export function useCamera(viewportRef: RefObject<HTMLElement | null>, scene: Rec
 
   // Fit before the first paint (it needs the viewport's measured size), and again
   // on resize until the user moves the camera.
+  // The viewport's size is kept as state too, for views that draw the camera (the radar).
+  // The observer reports it once on starting, then on each resize.
+  const [viewport, setViewport] = useState<Size>({ width: 0, height: 0 });
   useLayoutEffect(() => {
     fit();
     const el = viewportRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => !moved.current && fit());
+    const observer = new ResizeObserver(() => {
+      setViewport(viewportSize());
+      if (!moved.current) fit();
+    });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [fit, viewportRef]);
+  }, [fit, viewportRef, viewportSize]);
 
   // Wheel: scroll pans, Ctrl or ⌘ + scroll (and trackpad pinch) zooms at the cursor.
   // Added by hand because React's wheel listener is passive and can't preventDefault.
@@ -299,6 +339,8 @@ export function useCamera(viewportRef: RefObject<HTMLElement | null>, scene: Rec
     camera,
     fit,
     flyTo,
+    centreOn,
+    viewport,
     cycleZoom: () => zoomTo(nextPreset),
     handlers: {
       onPointerDown,

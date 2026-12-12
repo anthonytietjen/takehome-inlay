@@ -10,7 +10,7 @@ type DockItem = {
   icon: ReactNode;
 };
 
-/** The dock's tools, with the design's icons (spec 03). Lasso and Map aren't built yet. */
+/** The dock's tools, with the design's icons (spec 03). Lasso isn't built yet. */
 const ITEMS: DockItem[] = [
   {
     label: "Select",
@@ -80,10 +80,15 @@ function Icon({ children }: { children: ReactNode }) {
 export function Dock({
   tool,
   onTool,
+  mapOpen,
+  onMap,
   empty,
 }: {
   tool: Tool;
   onTool: (tool: Tool) => void;
+  /** Whether Altitude, the map, is showing (Map is a toggle, not a tool). */
+  mapOpen: boolean;
+  onMap: () => void;
   /** No tiles yet: all tools dim. */
   empty: boolean;
 }) {
@@ -105,7 +110,17 @@ export function Dock({
     <div role="toolbar" aria-label="Tools" className="dock">
       {ITEMS.map(item)}
       <span className="dock-divider" aria-hidden />
-      {item({ label: "Map", tool: null, icon: MAP_ICON })}
+      <button
+        type="button"
+        className="dock-tool"
+        aria-pressed={empty ? undefined : mapOpen}
+        disabled={empty}
+        title="Map (M)"
+        onClick={onMap}
+      >
+        <Icon>{MAP_ICON}</Icon>
+        <span className="dock-label">Map</span>
+      </button>
     </div>
   );
 }
