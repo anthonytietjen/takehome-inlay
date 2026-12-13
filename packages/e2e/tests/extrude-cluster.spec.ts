@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { apiUrl } from "./apiUrl";
 
-const CHAMBER = "Chamber: plate 02 (fails once, retry works)";
+const CHAMBER = "Fails once; Retry succeeds";
 const NEW = "New image inlay";
 
 const tile = (page: Page, name: string) => page.getByRole("article", { name });
@@ -30,7 +30,7 @@ test.describe("extruding from a floating tile", () => {
     await extrudeFromChamber(page);
     await expect(newCluster(page)).toBeVisible();
     await expect(newCluster(page).getByRole("article")).toHaveText([
-      new RegExp("Chamber: plate 02"),
+      new RegExp("Fails once"),
       new RegExp(NEW),
     ]);
     await expect(

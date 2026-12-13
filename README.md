@@ -31,7 +31,7 @@ The design handoff describes a full product. I built the core loop first (the ca
 
 - First-run empty state, with the three starter presets: https://inlayatietjen.vercel.app/?inlay=first-run
 - Not found: https://inlayatietjen.vercel.app/?inlay=no-such-inlay
-- Generation failure and retry: press **Make it** on **Chamber: plate 02** in the seeded inlay
+- Generation failure and retry: press **Make it** on **Fails once; Retry succeeds** in the seeded inlay
 
 **Out of scope for now**
 
@@ -211,7 +211,7 @@ The api serves realistic mock data from memory and simulates a slow backend, so 
 
 - **Latency:** data requests wait 200 to 800ms. The health check and docs respond right away.
 - **Generation:** an image job goes from queued to refining (progress climbs over about 4 seconds) to done. Jobs are worked out from their start time, so they need no background timers and any Vercel instance can answer a poll.
-- **Failure demo:** generating on the seeded tile **Chamber: plate 02 (fails once, retry works)** fails the first time with "Generation timed out", showing the Needs You state and Retry button from the design. Retry succeeds. Other generations succeed unless random failures are turned on.
+- **Failure demo:** generating on the seeded tile **Fails once; Retry succeeds** fails the first time with "Generation timed out", showing the Needs You state and Retry button from the design. Retry succeeds. Other generations succeed unless random failures are turned on.
 
 ### Environment Variables
 

@@ -6,7 +6,7 @@ const TITLES = [
   "Sodium & stone",
   "Helmet lamp: CU",
   "Cluster Deck: Act I grade",
-  "Chamber: plate 02 (fails once, retry works)",
+  "Fails once; Retry succeeds",
 ];
 
 async function expectAllTilesInView(page: Page) {

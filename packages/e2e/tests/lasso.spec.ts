@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const BEATS = "Act I: Beats";
 const SHAFT = "EXT. Shaft Mouth: Dusk";
-const CHAMBER = "Chamber: plate 02 (fails once, retry works)";
+const CHAMBER = "Fails once; Retry succeeds";
 
 const tile = (page: Page, name: string) => page.getByRole("article", { name });
 const tool = (page: Page, name: string) =>

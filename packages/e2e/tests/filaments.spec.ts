@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const BEATS = "Act I: Beats";
-const CHAMBER = "Chamber: plate 02 (fails once, retry works)";
+const CHAMBER = "Fails once; Retry succeeds";
 const SODIUM = "Sodium & stone";
 const HELMET = "Helmet lamp: CU";
 

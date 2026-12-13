@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const BEATS = "Act I: Beats";
-const CHAMBER = "Chamber: plate 02 (fails once, retry works)";
+const CHAMBER = "Fails once; Retry succeeds";
 
 const dock = (page: Page) => page.getByRole("toolbar", { name: "Tools" });
 const tool = (page: Page, name: string) => dock(page).getByRole("button", { name });

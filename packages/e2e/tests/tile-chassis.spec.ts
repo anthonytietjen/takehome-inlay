@@ -45,7 +45,7 @@ test.describe("tile chassis", () => {
     await expect.poll(() => filterOf(helmet)).toContain("grayscale(1)");
 
     const chamber = page.getByRole("article", {
-      name: "Chamber: plate 02 (fails once, retry works)",
+      name: "Fails once; Retry succeeds",
     });
     expect(await filterOf(chamber.getByTestId("plate"))).toBe("none");
   });

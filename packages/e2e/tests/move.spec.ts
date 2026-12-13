@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const BEATS = "Act I: Beats";
 const DECK = "Cluster Deck: Act I grade";
-const CHAMBER = "Chamber: plate 02 (fails once, retry works)";
+const CHAMBER = "Fails once; Retry succeeds";
 
 const tile = (page: Page, name: string) => page.getByRole("article", { name });
 const label = (page: Page) => page.getByTestId("cluster-label");
