@@ -2,7 +2,7 @@ import { expect, test, type Page, type Request } from "@playwright/test";
 
 const BEATS = "Act I: Beats";
 const HELMET = "Helmet lamp: CU";
-const CHAMBER = "Chamber: plate 02 (fails once, retry works)";
+const CHAMBER = "Fails once; Retry succeeds";
 
 const tile = (page: Page, name: string) => page.getByRole("article", { name });
 const box = async (page: Page, name: string) => (await tile(page, name).boundingBox())!;

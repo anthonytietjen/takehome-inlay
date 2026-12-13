@@ -78,7 +78,7 @@ Edits are checked and stamped, not stored (`routes/edits.ts`): ids are checked a
 - A done job returns `imageUrl`, the tile's mock result (`generatedImages` in the seed, e.g. the Chamber tile gets `chamber-figure.png`).
 - Not built yet: saving the result to the tile (it shows until reload) and blocking a second job while one is running. Both need shared state, so they come with a real store.
 - Mock behavior (latency, random failure rate) is configurable. Random failures are off by default.
-- Seeded failure demo: the tile "Chamber: plate 02 (fails once, retry works)" (named after the design's Generation Lifecycle example, with the hint added so reviewers know the failure is intentional) fails its first generation with "Generation timed out" and succeeds on retry (a request with `retryOf`), with no stored state, so it works the same on any Vercel instance. Tests use it for the failure path instead of randomness.
+- Seeded failure demo: the tile "Fails once; Retry succeeds" (titled so reviewers know the failure is intentional; its id `chamber-plate-02` follows the design's Generation Lifecycle example) fails its first generation with "Generation timed out" and succeeds on retry (a request with `retryOf`), with no stored state, so it works the same on any Vercel instance. Tests use it for the failure path instead of randomness.
 
 ## Client
 

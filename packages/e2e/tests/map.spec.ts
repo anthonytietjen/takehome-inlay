@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const CHAMBER = "Chamber: plate 02 (fails once, retry works)";
+const CHAMBER = "Fails once; Retry succeeds";
 const CLUSTER = "Act I: The Descent";
 
 const mapButton = (page: Page) =>

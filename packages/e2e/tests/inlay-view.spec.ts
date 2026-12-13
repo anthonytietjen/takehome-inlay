@@ -23,12 +23,12 @@ test.describe("inlay view", () => {
   test("shows the floating failure demo tile outside the cluster", async ({ page }) => {
     await page.goto("/");
     const tile = page.getByRole("article", {
-      name: "Chamber: plate 02 (fails once, retry works)",
+      name: "Fails once; Retry succeeds",
     });
     await expect(tile).toBeVisible();
     await expect(
       page.getByRole("group", { name: "Act I: The Descent" }).getByRole("article", {
-        name: "Chamber: plate 02 (fails once, retry works)",
+        name: "Fails once; Retry succeeds",
       }),
     ).toHaveCount(0);
   });

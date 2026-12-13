@@ -74,7 +74,7 @@ describe("GET /api/inlays/:id", () => {
   it("includes the seeded failure demo tile", async () => {
     const res = await app.request("/api/inlays/descent");
     const body = InlayDetailSchema.parse(await res.json());
-    expect(body.tiles.map((t) => t.title)).toContain("Chamber: plate 02 (fails once, retry works)");
+    expect(body.tiles.map((t) => t.title)).toContain("Fails once; Retry succeeds");
   });
 
   it("returns 404 in the shared error shape for an unknown inlay", async () => {

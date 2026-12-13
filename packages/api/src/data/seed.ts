@@ -145,7 +145,7 @@ export const seedInlays: InlayDetail[] = [
         id: "chamber-plate-02",
         clusterId: null,
         kind: "image",
-        title: "Chamber: plate 02 (fails once, retry works)",
+        title: "Fails once; Retry succeeds",
         status: "resting",
         x: 1006,
         y: 348,

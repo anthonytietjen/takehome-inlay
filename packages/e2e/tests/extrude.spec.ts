@@ -3,7 +3,7 @@ import { apiUrl } from "./apiUrl";
 
 const HELMET = "Helmet lamp: CU";
 const SODIUM = "Sodium & stone";
-const CHAMBER = "Chamber: plate 02 (fails once, retry works)";
+const CHAMBER = "Fails once; Retry succeeds";
 const CLUSTER = "Act I: The Descent";
 
 const tile = (page: Page, name: string) => page.getByRole("article", { name });

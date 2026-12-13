@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const SHAFT = "EXT. Shaft Mouth: Dusk";
 const BEATS = "Act I: Beats";
-const CHAMBER = "Chamber: plate 02 (fails once, retry works)";
+const CHAMBER = "Fails once; Retry succeeds";
 const CLUSTER = "Act I: The Descent";
 
 const omnibar = (page: Page) => page.getByRole("dialog", { name: "Search" });
@@ -74,7 +74,7 @@ test.describe("search and teleport", () => {
   test("hovering a result rings its tile in place", async ({ page }) => {
     await page.keyboard.press("ControlOrMeta+k");
     await input(page).fill("chamber");
-    await option(page, new RegExp("Chamber: plate 02")).hover();
+    await option(page, new RegExp("Fails once")).hover();
     await expect(tile(page, CHAMBER)).toHaveAttribute("data-previewed", "true");
   });
 
@@ -83,10 +83,10 @@ test.describe("search and teleport", () => {
     await page.getByTestId("canvas-ground").focus();
     for (let i = 0; i < 6; i++) await page.keyboard.press("Shift+ArrowLeft");
     await page.keyboard.press("ControlOrMeta+k");
-    await input(page).fill("chamber");
-    await expect(option(page, /Chamber: plate 02/)).toBeVisible();
+    await input(page).fill("fails once");
+    await expect(option(page, /Fails once/)).toBeVisible();
     await page.keyboard.press("ArrowDown");
-    await expect(option(page, /Chamber: plate 02/)).toHaveAttribute("aria-selected", "true");
+    await expect(option(page, /Fails once/)).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Enter");
 
     await expect(omnibar(page)).toHaveCount(0);
@@ -130,7 +130,7 @@ test.describe("search and teleport", () => {
     );
     await input(page).fill("chamber");
     await asked;
-    await expect(option(page, /Chamber: plate 02/)).toBeVisible();
+    await expect(option(page, /Fails once/)).toBeVisible();
   });
 
   test("Enter right after typing chooses the first result once it arrives", async ({ page }) => {

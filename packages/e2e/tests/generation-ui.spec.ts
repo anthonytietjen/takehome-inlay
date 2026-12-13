@@ -27,7 +27,7 @@ test.describe("generating an image tile", () => {
   }) => {
     await page.goto("/");
     const tile = page.getByRole("article", {
-      name: "Chamber: plate 02 (fails once, retry works)",
+      name: "Fails once; Retry succeeds",
     });
     await expect(tile.getByRole("img")).toHaveCount(0);
 

@@ -50,7 +50,7 @@ Packages (`packages/*`, named `@inlay/<name>`):
 Things that need multiple files to understand:
 
 - **Generation jobs are stateless.** Vercel functions can't run timers and polls may hit different instances, so the job id encodes tile, start time and planned outcome (`job-<tileId>-<startedAt base36>-<ok|fail>`) and status is computed from elapsed time (`utils/jobStatus.ts`, `utils/jobId.ts`). Don't introduce server-side job state or timers. The client polls `GET /api/jobs/:id` at 500ms intervals.
-- **Failure demo** is deterministic: the seeded tile "Chamber: plate 02" fails its first generation and succeeds on retry (request with `retryOf`). Tests rely on it rather than `MOCK_FAILURE_RATE`.
+- **Failure demo** is deterministic: the seeded tile "Fails once; Retry succeeds" (id `chamber-plate-02`) fails its first generation and succeeds on retry (request with `retryOf`). Tests rely on it rather than `MOCK_FAILURE_RATE`.
 - **Errors**: one JSON shape `{ error: { code, message, requestId, details? } }` from a central handler. A failed generation is a `failed` job status, not an HTTP error.
 - **Data** is in-memory behind `repos/inlayRepository.ts` (reads return copies), seeded from `data/seed.ts`. It resets on restart and on Vercel cold starts. `?inlay=first-run` opens the empty seed inlay.
 - **Mock latency** (200 to 800ms by default) applies to data routes only, not health or docs. Rate limits are per-IP, in memory: 100/min overall, 10/min on generate.

@@ -14,7 +14,7 @@ async function layComment(page: Page) {
 test.describe("comments", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("article", { name: /Chamber/ })).toBeVisible();
+    await expect(page.getByRole("article", { name: /Fails once/ })).toBeVisible();
   });
 
   test("the seeded thread opens from its pin, as in the design", async ({ page }) => {
