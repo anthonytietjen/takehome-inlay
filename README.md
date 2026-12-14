@@ -14,94 +14,69 @@ The design handoff describes a full product. I built the core loop first (the ca
 
 **Built**
 
-- **Design system:** the handoff's tokens, Geist type scale, ground ramp, pills by state and reference canvas layout
-- **Canvas camera:** fit, pan, zoom and the three zoom tiers (Interactive, Read-only, Blueprint)
-- **Tiles:** image, thought, mood and deck. Moving a Deck's controls re-grades its cluster's images live
-- **Generation:** queued, refining with progress, done, or failed with Retry (simulated)
-- **States:** skeleton loading, a first-run empty inlay with three starter presets, not found and error dialogs, and the sync capsule (Synced to cloud, Saving edits…, or Offline · Saved in amber)
-- **Creating tiles:** the radial menu (right-click), and extruding from an edge bead by click or drag, with ratio snapping. Extruding from a floating tile makes a new cluster of the two
-- **Arranging:** move clusters and floating tiles, link tiles with filaments, delete, and undo or redo (⌘Z, ⇧⌘Z)
-- **Getting around:** ⌘K search that flies the camera to a result (searched on the api with `?q=&limit=`, plus tiles laid in the browser), the Altitude minimap (M) and edge markers for clusters out of view
-- **Dock:** Select, Pan, Lasso (select several tiles to move or delete together) and Link
-- **Comments:** pins and threads from the radial menu's Comment petal
-- **Keyboard:** Tab and arrow keys between tiles, and a shortcut for each action (`?` lists them)
-- Responsive from phones to wide monitors, with reduced motion respected
+- Design system
+- Canvas camera
+- Tiles
+- Generation
+- States
+- Creating tiles
+- Arranging
+- Getting around
+- Dock
+- Comments
+- Keyboard
+- Responsive
 
-**Try the states**
+**Try it**
 
-- First-run empty state, with the three starter presets: https://inlayatietjen.vercel.app/?inlay=first-run
+- Seeded: https://inlayatietjen.vercel.app/
+- Empty: https://inlayatietjen.vercel.app/?inlay=first-run
 - Not found: https://inlayatietjen.vercel.app/?inlay=no-such-inlay
-- Generation failure and retry: press **Make it** on **Fails once; Retry succeeds** in the seeded inlay
+- Failure and retry: **Make it** on the **Fails once; Retry succeeds** tile
+- API docs (using Scalar): https://inlayatietjen.vercel.app/api/docs
 
 **Out of scope for now**
 
-- Dragging a tile into or out of a cluster (the bento snap), and renaming or minimising clusters
-- Snap guides while extruding, and filaments that carry a reference (a link changes nothing yet)
-- Upscale, Fork and Edit parameters on image tiles, and the Frame petal
-- Saving deck changes (they're live but local to the session)
-- The local undo stack inside a tile (prompt edits, slider moves)
-- Multiplayer and permissions (comments are single-user: you write as "You"), and sound
+- Dragging tiles into or out of clusters
+- Renaming or minimising clusters
+- Snap guides
+- Upscale, Fork and Edit parameters
+- The Frame petal
+- Saving deck changes
+- Undo inside a tile
+- Multiplayer, permissions and sound
 
 **Assumptions**
 
-- Image generation is simulated with stock images from the design handoff. No real AI model is called.
-- Single user, no sign-in. The api starts with the seeded "Descent: concept board" and an empty "Untitled inlay" (`first-run`) for the first-run state.
-- Data is held in memory, so it resets when the api restarts (and on Vercel cold starts).
-- Desktop first, designed at 1440×900 like the handoff, and fitted to smaller windows and phones. A recent version of Chrome, Firefox or Safari.
-- UI copy follows the design's vocabulary: tile, cluster and inlay (never card, node or board).
+- Image generation is simulated
+- Single user, no sign-in
+- Data is in memory and resets on restart
+- Desktop first, fitted down to phones
 
 ## Project Structure
 
 ```
 inlay/
-├── api/
-│   └── index.js           # Vercel Function: runs the api for /api/*
-├── packages/              # npm workspaces, as defined in package.json
-│   ├── api/               # TypeScript API: Hono framework, Scalar docs,
-│   │   │                  #   Pino logging, in-memory mock data
-│   │   └── src/
-│   │       ├── app.ts     # Hono routes and middleware, shared by the
-│   │       │              #   local server, tests and Vercel
-│   │       ├── server.ts  # local Node entry point
-│   │       ├── routes/    # one file per resource
-│   │       ├── repos/     # data access (in-memory for now)
-│   │       ├── data/      # seed data: the design's Descent scene
-│   │       └── utils/     # pure, unit-tested helpers
-│   │                      #   (tests in __tests__/)
-│   ├── client/            # React frontend: Vite, TanStack Query,
-│   │   │                  #   UI components
-│   │   └── src/
-│   │       ├── components/ # inlay view, canvas, tiles, states
-│   │       ├── hooks/     # data hooks, camera, deck grade
-│   │       └── utils/     # pure, unit-tested helpers
-│   │                      #   (tests in __tests__/)
-│   ├── e2e/               # Playwright tests against the running
-│   │                      #   client and api
-│   └── shared/            # Zod schemas, types and endpoint contract
-│                          #   shared by client and api
-├── specs/
-│   ├── inlay-spec.md      # design spec, converted from the design handoff
-│   ├── tech-spec.md       # technical decisions
-│   └── design-assets/     # images from the design handoff
-└── vercel.json            # Vercel build, output and rewrite settings
+├── api/index.js       # Vercel Function entry
+├── packages/          # npm workspaces (monorepo)
+│   ├── api/           # Node TypeScript backend and unit tests
+│   ├── client/        # React TypeScript frontend and unit tests
+│   ├── shared/        # Zod contract and shared logic
+│   └── e2e/           # Playwright end-to-end tests
+├── specs/             # Design and technical specs
+└── vercel.json        # Vercel settings
 ```
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    subgraph client [client: React + Vite]
-        UI[Canvas UI] --> TQ[TanStack Query]
-    end
-    subgraph api [api: Hono]
-        Routes[Routes + Zod validation] --> Store[(In-memory store)]
-        Routes --> Jobs[Generation job simulator]
-    end
-    shared[shared: Zod schemas + types]
-    TQ -- REST / JSON --> Routes
-    client -. imports .-> shared
-    api -. imports .-> shared
-    api --> Docs[Scalar docs]
+    FE["<b>Frontend</b><br/>React<br/>Vite<br/>TanStack Query<br/>Zod<br/>Vitest"] -- "HTTP + JSON" ---> BE["<b>Backend</b><br/>Hono<br/>Zod<br/>Pino (logging)<br/>OpenAPI + Scalar (docs)<br/>Vitest"]
+    BE --> Store[("In-memory data")]
+    BE --> Jobs["Simulated generation"]
+    FE -. drives .- E2E["<b>End-to-end tests</b><br/>Playwright"]
+    FE -.- Shared["<b>Shared</b><br/>Zod contract<br/>Tile and cluster builders<br/>Search logic"]
+    Shared -.- BE
 ```
 
 The client and api never import from each other. The only code they share is the contract in `shared`, so a schema change fails the TypeScript build on both sides.
@@ -177,8 +152,6 @@ npm run test:e2e
 E2E_BASE_URL=https://inlayatietjen.vercel.app npm run test:e2e
 ```
 
-Vercel preview URLs are protected by Vercel Authentication. To test one, copy [`packages/e2e/.env.example`](packages/e2e/.env.example) to `packages/e2e/.env` (git-ignored) and set `VERCEL_AUTOMATION_BYPASS_SECRET` to the project's Protection Bypass for Automation secret.
-
 ## Git Hooks
 
 Set up with Husky when you run `npm install`.
@@ -241,38 +214,29 @@ All api errors use one JSON shape, handled by a central error handler:
 - **429** rate limit reached, with `Retry-After`
 - **500** unexpected errors (logged with the request ID, message kept generic)
 
-A failed generation is not an HTTP error: the job reports `status: "failed"` with a reason, and the tile shows Needs You. The `requestId` also appears in the Pino logs, so a reported error can be traced to its log lines.
+A failed generation is a job status, not an HTTP error. The `requestId` matches the Pino logs.
 
 ## Rate Limiting
 
-The api limits requests per client IP with a small fixed-window limiter in [`middleware/rateLimit.ts`](packages/api/src/middleware/rateLimit.ts) (`hono-rate-limiter` doesn't support Hono 5 yet). Behind Vercel's proxy, the client IP is read from the `x-forwarded-for` header, so users don't share one limit.
+Per client IP, in [`middleware/rateLimit.ts`](packages/api/src/middleware/rateLimit.ts):
 
-- **General:** 100 requests per minute.
-- **Image generation** (`POST /api/tiles/:id/generate`): 10 per minute, since generation is an expensive call.
-
-Over the limit, the api returns `429 Too Many Requests` with a `Retry-After` header, and the client shows a message instead of failing silently. Allowed responses include a `RateLimit-Remaining` header.
-
-For this first version, the counters are kept in memory, so on Vercel each function instance counts separately. A shared store (e.g. Redis) or Vercel's firewall rate limiting would make the limit global.
+- **Limits:** 100 requests a minute, and 10 a minute for image generation
+- **Over the limit:** `429` with `Retry-After`, and the client shows a message
+- **Per instance:** counters live in memory, so each Vercel instance counts on its own
 
 ## Optional Enhancements
 
-Extras from the brief's "Standing Out" list:
+Extras added from the brief's "Standing Out" list:
 
-- **End-to-end type safety:** the client and api share Zod schemas and types from `shared`, checked at compile time and at runtime.
-- **Optimistic updates with rollback:** edits (laying, moving, deleting, linking, commenting) show at once and go to the api; one the api refuses rolls back with its reason. Undo sends the opposite request.
-- **Local persistence:** laid tiles, moves, links, deletes and comments are kept in the browser per inlay, so they survive a reload. Offline, edits keep working and the header reads Offline · Saved.
-- **Keyboard-first navigation:** Tab and arrow keys between tiles, ⌘K search, ⇧↵ for the radial menu, ⌥ + arrow to extrude, ⇧ + arrow to move, and Esc to back out.
-- **Micro-interactions:** 420ms camera flights, a pulse along a filament when it connects, a 4% overshoot when an extruded tile locks, and a white rim flash when an image finishes.
+- **End-to-end type safety:** shared Zod schemas, checked at compile time and at runtime
+- **Optimistic updates with rollback:** edits show at once and roll back if the api refuses them
+- **Local persistence:** edits survive a reload and keep working offline
+- **Keyboard-first navigation:** a shortcut for each action (`?` lists them)
+- **Micro-interactions:** camera flights, filament pulses and lock overshoot
 
 ## Deployment
 
-The client and api deploy together as **one Vercel project**, so they share a domain and production needs no CORS. All settings live in [`vercel.json`](vercel.json), not the Vercel dashboard:
-
-- **Build:** `npm run build` builds all packages. The client's static files come from `packages/client/dist`.
-- **API:** [`api/index.js`](api/index.js) is a Vercel Function that runs the bundled Hono app. A rewrite sends all `/api/*` requests to it, including `/api/docs`.
-- **Client:** production builds call the api on the same origin (`/api/...`).
-
-To deploy, import the GitHub repo in Vercel and keep the default settings; `vercel.json` overrides them. Pushes to `main` deploy to production, and other branches get preview URLs.
+One Vercel project for the client and api, configured in [`vercel.json`](vercel.json). `/api/*` goes to a Vercel Function ([`api/index.js`](api/index.js)), and pushes to `main` deploy to production.
 
 ## Decisions Made
  - **REST API**. Alternatives include GraphQL, tRPC and gRPC.
@@ -285,20 +249,14 @@ To deploy, import the GitHub repo in Vercel and keep the default settings; `verc
  - **npm workspaces** for the monorepo. Alternatives include pnpm and Yarn workspaces.
  - **ESLint and Prettier** for linting and formatting. Alternatives include Biome.
  - **Vercel** for deployment (static client, api as Vercel Functions). Alternatives include Render and Fly.io.
- - **Edits go to the api as REST resources, and the browser keeps the result** (localStorage). `PATCH` and `DELETE /api/tiles/:id` move and delete tiles, `/api/inlays/:id/links` and `/api/links/:id` draw and cut filaments, and `/api/inlays/:id/comments` and `/api/comments/:id` start, reply to, resolve and take back threads. The api checks each edit with Zod and stamps it, but stores nothing: the mock has no database, and Vercel Functions don't share memory, so an edit stored on one instance could vanish on the next request. Like job ids, the ids the client makes (`new-<kind>-…`, `link-…`, `comment-…`) carry enough for any instance to check them. A refused edit (400 or 404) rolls back; offline, rate limited or a server error, it stays in the browser. Postgres (see Next Steps) would store them.
- - **Comment pins stay where they're placed.** The design doesn't show moving a comment or tying it to a tile, so a pin can't be dragged and doesn't follow a tile that moves.
+ - **Edits are checked by the api but kept in the browser** (localStorage). Vercel Functions don't share memory, so the api can't store them yet. Alternatives include Postgres (see Next Steps).
+ - **Comment pins stay where they're placed**, since the design doesn't show moving one.
 
 ## Next Steps
- - **An outbox for offline edits:** edits made offline are kept in the browser but not sent later. Queue them and send them on reconnect, in order.
- - **Postgres** in place of the in-memory store, behind the existing repository interface in `packages/api`. The data is relational (inlays → clusters → tiles), and JSONB columns can hold each tile kind's content.
- - **Job queue** (e.g. BullMQ on Redis) for image generation, so jobs survive restarts
- - **Real-time multiplayer** (cursors, presence, comments) over WebSockets, as described in the design spec
+ - **Postgres** in place of the in-memory store, behind the existing repository interface
+ - **An outbox for offline edits**, sent in order on reconnect
+ - **Redis** for a generation job queue and global rate limits
+ - **Real-time multiplayer** (cursors, presence, comments) over WebSockets
  - **Auth and permissions** (can edit, can comment, can view)
- - **API security headers** with Hono `secureHeaders()`
- - **Global rate limiting:** move the counters from memory to a shared store (e.g. Redis) or Vercel's firewall rate limiting, so limits hold across Vercel instances
- - **Content Security Policy and security headers** on the client (set in `vercel.json`): CSP limits where scripts, styles and images can load from, plus HSTS, `X-Content-Type-Options`, `Referrer-Policy` and frame protection
- - **Set `CORS_ORIGINS`** if the client and api ever deploy to separate domains (the api already reads it; today they share one domain)
- - **CI/CD pipeline** (e.g. GitHub Actions) running E2E tests on pull requests, along with lint, type check and unit tests, since local git hooks can be skipped
- - **Zustand** for client UI state (camera, selection) if it grows beyond local React hooks. Alternatives include Context API and Jotai.
- - **Storybook** for browsing tile states in isolation as the component library grows
- - **GraphQL** if clients start needing flexible, nested queries across inlays, clusters and tiles
+ - **Security headers** on the client and api (CSP, HSTS, Hono `secureHeaders()`)
+ - **CI** (GitHub Actions) running lint, type check, unit and E2E tests on pull requests
