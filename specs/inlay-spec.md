@@ -5,7 +5,7 @@ The exercise brief is `Technical Exercise - Full Stack Developer (Inlay).pdf`; s
 
 Notes on this conversion:
 
-- The source page is a bundled single-file export that only renders with JavaScript. Its text, CSS tokens, demo logic and images were unpacked into this file and `specs/design-assets/`.
+- The source page is a bundled single-file export that only renders with JavaScript. Its text, CSS tokens, demo logic and images were unpacked into this file and `packages/client/public/images/`.
 - The source puts a long dash inside titles. This spec writes those with a colon instead ("Act I: The Descent").
 - The bundle also contains a generic base stylesheet ("Nocturne", Inter font, `--color-*` tokens). It is not part of Inlay. **Use only the Inlay tokens below** (Geist, `--void`, `--s1`, ...).
 
@@ -208,7 +208,7 @@ Three archetypes are shown at rest in this chapter (a fourth, the Deck Tile, app
 
 Example: **"Descent: plate 04"**, status `RESTING`, overflow `···`.
 
-- Image plate, bleeding to the tile's corners (sample: `design-assets/shaft-mouth-dusk.png`).
+- Image plate, bleeding to the tile's corners (sample: `images/shaft-mouth-dusk.png`).
 - Prompt text: *"the lamp seen from below, dust suspended in the beam"*.
 - Style chips: `35mm Film`, `Low Key`, `+2` (overflow count).
 - Aspect ratio options: `16:9`, `1:1`, `9:16`, `4:5`.
@@ -232,7 +232,7 @@ Example: **"Descent: voice notes"**, status `RESTING`.
 
 Example: **"Sodium & stone"**, pill `STYLE REFERENCE`.
 
-- A grid of reference images (samples: `design-assets/mood-*.png`).
+- A grid of reference images (samples: `images/mood-*.png`).
 - Footer: `19 PINS`, `LINKED · 2`, and a drop zone `DROP TO PIN`.
 
 ### Deck Tile (control deck)
@@ -297,11 +297,11 @@ Cluster **"Act I: The Descent"**, `6 TILES`:
    - Versions `v1 v2 v3`, resolution `4K`, comment count `◇ 1`
    - Model picker `FLUX.1 · EXP ⌄`, `VARIATION KEY 4471`
 3. **Mood Tile "Sodium & stone"**, `STYLE REFERENCE`, `+17` more pins.
-4. **Image Tile "Helmet lamp: CU"**, `PINNED`, `4:5`, `VARIATION KEY 1188`, `v3` (`design-assets/helmet-lamp-cu.png`).
+4. **Image Tile "Helmet lamp: CU"**, `PINNED`, `4:5`, `VARIATION KEY 1188`, `v3` (`images/helmet-lamp-cu.png`).
 5. **Deck Tile "Cluster Deck: Act I grade"** (see 02).
 6. A ghost slot labelled `JOINS THE RIGHT EDGE`.
 
-Outside the cluster: **Image Tile "Chamber: variants"**, `RESTING`, labelled `FLOATING: NOT JOINED` (288×200 at x 1108, y 524; `design-assets/chamber-figure.png`).
+Outside the cluster: **Image Tile "Chamber: variants"**, `RESTING`, labelled `FLOATING: NOT JOINED` (288×200 at x 1108, y 524; `images/chamber-figure.png`).
 
 A `RESET SCENE` control restores the demo.
 
@@ -438,7 +438,7 @@ Image generation, from request to delivered, plus failure.
 | Failed, recoverable | `NEEDS YOU` (amber) | Amber rim, plain-language cause: *"Generation timed out. The creative engine is momentarily busy."* Two ways out: `Retry`, `Edit parameters`. Footer: `PROMPT & VARIATION KEY KEPT`. The tile never collapses and nothing is discarded. |
 | Parent deleted | `RESTING` + `UNLINKED · SNAPSHOT KEPT` (amber) | The filament springs back over 240ms, the child survives, and the last baked reference stays attached. |
 
-Example titles: "Chamber: plate 01" through "Chamber: plate 03" (`design-assets/chamber-empty.png`, `chamber-figure.png`).
+Example titles: "Chamber: plate 01" through "Chamber: plate 03" (`images/chamber-empty.png`, `chamber-figure.png`).
 
 ### System health capsule
 
@@ -591,7 +591,7 @@ Opt in from the dock. When on, the palette is physical and non-electronic: a dam
 
 ## Design assets
 
-Unpacked from the design file into `specs/design-assets/`. Use them as mock "generated" images.
+Unpacked from the design file into `packages/client/public/images/`, where the app serves them as mock "generated" images.
 
 | File | Used for in the design |
 |---|---|
