@@ -64,4 +64,3 @@ Things that need multiple files to understand:
 - Respect reduced motion: animations and transitions turn off.
 - Tests live in `__tests__/` next to the code. Drag, pan and layout behaviour belong in Playwright, not jsdom.
 - TypeScript is pinned to `~6.0.3` because typescript-eslint doesn't support 7 yet.
-- `.local/` is git-ignored private material (exercise brief, notes, design exports). Never reference it from committed files.
